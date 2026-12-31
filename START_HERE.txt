@@ -1,0 +1,58 @@
+METRO DASH
+Developed by Arham
+
+PC PAR ABHI KHELNE KE LIYE
+
+ZIP ko Extract All karein. Build folder mein MetroDash.html ko Chrome ya Edge mein
+open karein aur PLAY dabayein. Internet aur Unity ki zaroorat nahi hai.
+WebGL available na ho to game CPU par chalegi. Agar slow lage to Settings mein
+Graphics ko ECO karein.
+
+CONTROLS
+
+Left aur Right arrows ya A aur D se lane badlein. Up, W ya Space se jump karein.
+Down ya S se slide karein. P ya Escape se pause aur resume karein.
+Enter ya R se retry karein. Mobile par left, right, up ya down swipe karein.
+Settings mein touch buttons bhi on kar sakte hain.
+
+Pehli run mein center lane ke coins lein, phir train se pehle right lane mein jayen.
+Neeche wali barrier ko jump se paar karein, upar wale sign ke neeche slide karein.
+Ramp wali turquoise train ki chhat par charhein. Coin lines agla rasta dikhati hain.
+
+SHOP AUR MISSIONS
+
+Pehli dafa 500 coins milte hain. Har gold token 10 coins deta hai.
+PLAY ke saath shirt icon dabayein. Arrows se runner dekhein. Price dabane se
+character unlock aur equip ho jayega. Characters button se Outfits par jayen.
+Mango free hai. Nova 1,000, Pip 3,000, Bolt 6,000, Nori 12,000 aur Orbit 30,000.
+Missions mein poore kiye hue targets ka reward Claim karein.
+Trophy se best score aur connected server ka leaderboard khulta hai.
+
+UNITY HUB
+
+1. ZIP ko naye folder mein extract karein. Purana project alag rehne dein.
+2. Unity Hub > Projects > Add > Add project from disk.
+3. MetroDash folder chunein jisme Assets, Packages aur ProjectSettings maujood hain.
+4. Aapki ZIP wala Unity Editor 6000.7.1f1 select karein. Pehli import ke liye
+   internet lag sakta hai. Package restore aur compilation poori hone dein.
+5. MetroDash > Open game scene ya Assets > Scenes > MetroDash.unity kholein.
+6. Upar Play dabayein. Game view mein menu aur 3D models load honge.
+
+BACKEND
+
+Server optional hai. Windows par Python 3.10 ya naya install ho to
+Start-Server.cmd chalayein. Window khuli rakhein. Browser mein
+http://127.0.0.1:3000/ kholein. Usi PC ka Unity Editor bhi yehi server use karega.
+Server band karne ke liye us window mein Ctrl+C dabayein. Leaderboard aur
+run history Backend/scores.sqlite3 mein banti hai. Wallet aur unlocks har browser
+aur Unity mein alag save hote hain. Offline HTML file local best score dikhati hai.
+
+WINDOWS AUR ANDROID BUILD
+
+Unity ke MetroDash menu mein Build Windows game aur Build Android APK shortcuts hain.
+Android ke liye Android Build Support, SDK & NDK aur OpenJDK modules chahiye.
+Release game ko server se jorne ke liye MetroDash Controller ke Backend Url mein
+apna HTTPS address dein. Khali chhorne par game offline chalti hai.
+
+Is ZIP mein Unity source aur tested browser game hain. Unity Editor Play Mode,
+Windows EXE aur Android APK ka test is Cloud PC par nahi hua.

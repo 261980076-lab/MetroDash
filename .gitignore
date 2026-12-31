@@ -1,0 +1,23 @@
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild*/
+# Include the single-file game shipped for offline play and the Python server.
+!/Build/
+/Build/*
+!/Build/MetroDash.html
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/.vs/
+/.idea/
+/*.csproj
+/*.sln
+*.user
+*.pidb
+*.booproj
+node_modules/
+bin/
+obj/
+.DS_Store
+*.sqlite3*
+__pycache__/

@@ -1,0 +1,47 @@
+# Metro Dash
+
+**Developed by Arham**
+
+Run along three coastal metro tracks, dodge oncoming trains, slide below signs and take the ramps onto train roofs. Play with arrow keys or swipe on a touch screen.
+
+[Download the project](https://github.com/261980076-lab/MetroDash/archive/refs/heads/main.zip) and extract the ZIP. For instant offline play, open [Build/MetroDash.html](Build/MetroDash.html) from the extracted folder in Chrome or Edge.
+
+Open [START_HERE.txt](START_HERE.txt) for Roman Urdu instructions. The original Unity 6000.7.1f1 project, package lock, launch scene, company name, application identifier and build shortcuts are retained. The controller in the scene loads the world when Play starts. The HTML game is a standalone WebGL and Canvas implementation of the same simulation. It does not require the Unity WebGL build module.
+
+## Game and saves
+
+The six runners are Mango, Nova, Pip, Bolt, Nori and Orbit. Four outfit palettes work on all runners. Each new profile receives 500 coins once. The Unity migration imports the original v1 wallet, best distance, missions, settings and owned outfit mask, adds the welcome grant once, and leaves the v1 record untouched. The browser uses localStorage. Unity uses PlayerPrefs. Private browsing or clearing site data may erase local progress.
+
+The first four encounters introduce dodging, jumping, sliding and ramp access. Follow the coins. Speed and obstacle spacing depend on the selected difficulty and distance. A magnet lasts 12 seconds and a shield absorbs one hit for up to 18 seconds. Each pickup adds 10 coins. The server and both clients compute the score by multiplying whole metres by 1, 1.5 or 2, rounding down, then adding collected coins.
+
+## How to run
+
+- Open Build/MetroDash.html for local play. The browser selects a software renderer when WebGL is unavailable. The optional query parameter `?cpu=1` forces it.
+- Run `python Backend/server.py` with Python 3.10+ from this folder for the local leaderboard and profile history. Open http://127.0.0.1:3000/ and select the trophy. The Windows launcher starts the same service. The server serves only the game and its API.
+- Unity Hub can open this folder directly. Select MetroDash → Open game scene, then press Play. The editor connects to the local service on loopback when available. Clear Backend Url on the MetroDash Controller to disable requests. Release builds ignore plain HTTP URLs. For a release configure an HTTPS endpoint in the scene and place the service behind an appropriate HTTPS reverse proxy.
+
+### If Unity stalls on GTAODepthPrefilter
+
+The main project uses the Universal Render Pipeline. To generate a separate version using Unity’s Built-in Render Pipeline, run `python Source/Lite/package_lite.py` in the project folder. Extract `Build/MetroDash-Unity-Lite.zip` to a new folder and open MetroDashLite in Unity Hub. Choose MetroDash → Play Metro Dash. This keeps the main project intact.
+
+## Backend
+
+Backend/server.py is a small private Python and SQLite service. A fresh database is created on first launch. The browser and Unity maintain independent, random guest credentials. The service stores a digest of the guest credential. Do not share the local credential. No email or password is required.
+
+| Route | Result |
+| --- | --- |
+| GET /api/health | Service status |
+| POST /api/runs | Accepts id, metres, coins and difficulty, validates bounds, computes the score and ignores duplicate event IDs |
+| GET /api/profile | Guest totals and last 20 runs |
+| GET /api/leaderboard | Top five best scores and current guest rank |
+
+The three player endpoints take the X-Metro-Guest header with 32 random bytes encoded as 64 lowercase hex digits. Run IDs use 32 lowercase hex digits. The online client queues up to 100 unfinished submissions for retry at startup, after another run, or when the leaderboard opens. The standalone HTML file never contacts a server. Purchases, settings and unlocks are local. This private service accepts client-reported run statistics. Public competitive use would require server-side gameplay validation, rate limits, account recovery and production hosting.
+
+## Source and checks
+
+- Assets/RunnerGame.cs handles the Unity scene, legacy profile import and keyboard, mouse and touchscreen input.
+- Assets/MetroDash/Scripts/RunGame.cs contains the shared game state, movement, collisions, camera, procedural route, animation and menus. Assets/Scripts contains the Unity renderers, sound and backend client.
+- Assets/MetroDash/Resources/MetroDash contains the mesh data, texture atlas, shader, sprite coordinates and original instrumental loop. Source/Art includes the editable mesh and UI generators. Font licenses are in Source/Licenses.
+- Source/Web/build.js translates the limited C# syntax of RunGame into the browser runtime. Source/Web/software.js implements depth-buffered CPU rendering of the same 3D models. After changing the core, run `npm ci` and `npm run build` using Node 22 or newer. The Unity project uses the included generated files directly.
+- To run the simulation tests, compile Source/Tests/GameTests.cs and Assets/MetroDash/Scripts/RunGame.cs together as a console app. Source/Tests/browser.py runs browser and API checks with Python Playwright and Chromium. Set the CHROMIUM environment variable to the browser path if needed. Add `--cpu` to turn off WebGL. The tests use an isolated SQLite database.
+- The C# simulation and browser builds were exercised in Cloud. The Unity runtime scripts were compiled separately against Unity 2021.3 reference assemblies with the legacy input branch. The actual Unity 6 editor, new Input System, URP shader compilation and Windows and Android builds must be verified with the project’s editor version.

@@ -1,0 +1,206 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Metro Dash</title><style>
+body,canvas{margin:0;position:fixed;inset:0;width:100%;height:100%;touch-action:none;user-select:none;overscroll-behavior:none;overflow:hidden}
+body{background:linear-gradient(#16b3ff,#b6ecff);font:700 24px system-ui;color:#142049;display:grid;place-items:center}
+#ui{cursor:pointer}
+</style></head><body>
+<span id="status">Loading Metro Dash…</span>
+<canvas id="scene"></canvas><canvas id="ui" aria-label="Metro Dash. Enter to play, arrow keys to move, jump or slide, P to pause."></canvas>
+<script>
+'use strict'
+/*GAME*/
+const assets=/*ASSETS*/;
+const byId=id=>document.getElementById(id)
+const canvas=byId('scene'),ui=byId('ui'),ctx=ui.getContext('2d')
+/*SOFTWARE*/
+let gl=null
+try{if(!new URLSearchParams(location.search).has('cpu'))gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'high-performance',failIfMajorPerformanceCaveat:true})}catch{}
+const models={},sprites={}
+let renderer
+if(gl){
+const vert=`precision highp float;
+attribute vec3 pos, tint;
+uniform mat3 object, eye;
+uniform vec3 center, origin;
+uniform vec2 lens;
+varying vec3 col;
+varying vec3 ray;
+varying float depth;
+void main(){
+ ray=object*pos+center-origin;
+ vec3 local=eye*ray;
+ col=tint;
+ depth=local.z;
+ gl_Position=vec4(local.xy*lens,local.z*1.0008-0.20,local.z);
+}`
+const frag=`precision highp float;
+varying vec3 col;
+varying vec3 ray;
+varying float depth;
+uniform bool sky;
+void main(){
+ vec3 direction=normalize(ray);
+ vec3 horizon=vec3(.988,.934,.818);
+ vec3 azure=mix(horizon,vec3(.338,.85,1.),smoothstep(-.054,.196,direction.y));
+ azure=mix(azure,vec3(.025,.551,.987),smoothstep(.127,.49,direction.y));
+ float sun=pow(max(dot(direction,normalize(vec3(-.44,.35,1.))),.0),36.);
+ azure+=vec3(.9,.68,.35)*sun;
+ float mist=smoothstep(4.,115.,depth);
+ vec3 finalColor=mix(col,vec3(.767,.89,1.),mist*.895);
+ gl_FragColor=vec4(sky?azure:finalColor,1.);
+}`
+let program=gl.createProgram()
+for(let [type,src] of [[gl.VERTEX_SHADER,vert],[gl.FRAGMENT_SHADER,frag]]){
+ const shader=gl.createShader(type);gl.shaderSource(shader,src);gl.compileShader(shader)
+ if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader))
+ gl.attachShader(program,shader)
+}
+gl.linkProgram(program);gl.useProgram(program)
+if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+const uniform=n=>gl.getUniformLocation(program,n)
+const eye=uniform('eye'),origin=uniform('origin'),lens=uniform('lens'),object=uniform('object'),center=uniform('center'),sky=uniform('sky')
+const position=gl.getAttribLocation(program,'pos'),color=gl.getAttribLocation(program,'tint')
+gl.enableVertexAttribArray(position);gl.enableVertexAttribArray(color)
+gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
+renderer={
+ Camera(x,y,z,yaw,pitch,fov){
+  gl.uniformMatrix3fv(eye,false,rotation(pitch,yaw,0,1,1,1,true))
+  gl.uniform3f(origin,x,y,z)
+  const scale=1/Math.tan(fov*deg*.5)
+  gl.uniform2f(lens,scale/aspect,scale)
+ },
+ Model(id,x,y,z,p,r,t,a,b,c){
+  const m=models[id]
+  gl.uniformMatrix3fv(object,false,rotation(p,r,t,a,b,c));gl.uniform3f(center,x,y,z);gl.uniform1i(sky,id==='sky'?1:0)
+  gl.bindBuffer(gl.ARRAY_BUFFER,m.v);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.e)
+  gl.vertexAttribPointer(position,3,gl.FLOAT,false,16,0)
+  gl.vertexAttribPointer(color,3,gl.UNSIGNED_BYTE,true,16,12)
+  gl.drawElements(gl.TRIANGLES,m.ni,gl.UNSIGNED_SHORT,0)
+ },
+ resize(w,h){gl.viewport(0,0,w,h)},
+ finish(){}
+}
+}else renderer=softwareRenderer(canvas,models)
+let buffer=Uint8Array.from(atob(assets.models),c=>c.charCodeAt(0)),dv=new DataView(buffer.buffer),off=0
+function read(){off+=4;return dv.getUint32(off-4,true)}
+function upload(target,bytes){
+ const handle=gl.createBuffer();gl.bindBuffer(target,handle)
+ gl.bufferData(target,buffer.subarray(off,off+bytes),gl.STATIC_DRAW);off+=bytes;return handle
+}
+let count=read()
+for(let i=0;i<count;i++){
+ const len=read(),name=new TextDecoder().decode(buffer.subarray(off,off+len));off+=len
+ const nv=read(),ni=read()
+ if(gl)models[name]={v:upload(gl.ARRAY_BUFFER,nv*16),e:upload(gl.ELEMENT_ARRAY_BUFFER,ni*2),ni}
+ else{
+   const rgb=buffer.slice(off,off+nv*16);off+=nv*16
+   const v=new Float32Array(rgb.buffer),e=new Uint16Array(buffer.slice(off,off+ni*2).buffer);off+=ni*2
+   let radius=0
+   for(let j=0;j<v.length;j+=4)radius=Math.max(radius,Math.hypot(v[j],v[j+1],v[j+2]))
+   models[name]={v,e,rgb,radius}
+ }
+}
+for(let line of assets.sprites.split('\n')){let [name,...rect]=line.split(' ');sprites[name]=rect.map(Number)}
+const atlas=new Image(),game=new RunGame(),deg=Math.PI/180
+const track=new Audio('data:audio/ogg;base64,'+assets.song)
+track.loop=true;track.volume=.38
+let sound=null,aspect=1
+function rotation(p,y,r,a,b,c,view=false){
+ const sx=Math.sin(p*deg),cx=Math.cos(p*deg),sy=Math.sin(y*deg),cy=Math.cos(y*deg),sz=Math.sin(r*deg),cz=Math.cos(r*deg)
+ if(view)return [cy,sy*sx,sy*cx, 0,cx,-sx, -sy,cy*sx,cy*cx]
+ return [(cy*cz+sy*sx*sz)*a,cx*sz*a,(-sy*cz+cy*sx*sz)*a,(-cy*sz+sy*sx*cz)*b,cx*cz*b,(sy*sz+cy*sx*cz)*b,sy*cx*c,-sx*c,cy*cx*c]
+}
+// Only contact the server that supplied the game. The single-file edition stays offline.
+let board=null, syncing=false
+const hosted=/^https?:$/.test(location.protocol)
+function token(bytes){return Array.from(crypto.getRandomValues(new Uint8Array(bytes)),v=>v.toString(16).padStart(2,'0')).join('')}
+function persist(key,value){try{localStorage.setItem('md1.'+key,JSON.stringify(value))}catch{}}
+function recall(key,value){try{return JSON.parse(localStorage.getItem('md1.'+key))??value}catch{return value}}
+const guest=recall('guest',token(32)),pending=recall('pending',[])
+if(hosted)persist('guest',guest)
+async function syncRuns(){
+ if(!hosted||syncing)return
+ syncing=true
+ const headers={'X-Metro-Guest':guest,'Content-Type':'application/json'}
+ try{
+  do{
+   while(pending.length){
+    const entry=pending[0]
+    const res=await fetch('/api/runs',{method:'POST',headers,body:JSON.stringify(entry),redirect:'error',signal:AbortSignal.timeout(6000)})
+    if(!res.ok&&res.status!==400)throw Error()
+    if(pending[0]===entry)pending.shift()
+    persist('pending',pending)
+   }
+   const r=await fetch('/api/leaderboard',{headers,redirect:'error',signal:AbortSignal.timeout(6000)})
+   if(!r.ok)throw Error()
+   board=await r.json()
+  }while(pending.length)
+ }catch{board=null}finally{syncing=false}
+}
+addEventListener('online',syncRuns)
+const port={
+ Submit(metres,coins,difficulty){
+   if(!hosted)return
+   pending.push({id:token(16),metres,coins,difficulty})
+   if(pending.length>100)pending.shift()
+   persist('pending',pending);syncRuns()
+ },
+ Rank(i){return board?(i===5?board.mine:(board.scores[i]||0)):-1},
+ Refresh(){syncRuns()},
+ Camera:renderer.Camera,
+ Model:renderer.Model,
+ Image(id,x,y,w,h,opacity){
+  if(id==='wash'||id==='white'||id==='fill'){
+   ctx.globalAlpha=opacity;ctx.fillStyle=({wash:'#0e1642',white:'#ffffff',fill:'#49edff'})[id];ctx.fillRect(x,y,w,h);return
+  }
+  ctx.globalAlpha=opacity;ctx.drawImage(atlas,...sprites[id],x,y,w,h)
+ },
+ Read(k,f){try{return Number(localStorage.getItem('md1.'+k)??f)}catch{return f}},
+ Save(k,v){try{localStorage.setItem('md1.'+k,v)}catch{}},
+ Audio(cue){
+  if(cue==='stop'){track.pause();return}
+  if(cue==='music'){track.play().catch(()=>{});return}
+  if(!sound)return
+  const [start,end,len]=({coin:[1090,1710,.095],jump:[250,780,.2],crash:[240,40,.33],power:[370,1260,.24],swipe:[316,78,.115]})[cue]
+  const o=sound.createOscillator(),g=sound.createGain(),t=sound.currentTime
+  o.type=cue==='crash'?'sawtooth':'sine';o.frequency.value=start;o.frequency.exponentialRampToValueAtTime(end,t+len)
+  g.gain.value=.077;g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g);g.connect(sound.destination);o.start(t);o.stop(t+len)
+ }
+}
+function unlock(){try{sound??=new AudioContext();if(sound.state==='suspended')sound.resume()}catch{}}
+game.Init(port,Date.now()%65535);syncRuns()
+function size(){
+ const dpr=Math.min(devicePixelRatio,game.quality?2:1,1920/innerWidth,2048/innerHeight)
+ ui.width=Math.round(innerWidth*dpr);ui.height=Math.round(innerHeight*dpr)
+ const factor=gl?1:Math.min(1,Math.sqrt((game.quality?455000:182000)/(ui.width*ui.height)))
+ canvas.width=Math.max(1,Math.round(ui.width*factor));canvas.height=Math.max(1,Math.round(ui.height*factor))
+ renderer.resize(canvas.width,canvas.height)
+ aspect=canvas.width/canvas.height;game.Resize(aspect)
+ const scale=ui.width/game.width;ctx.setTransform(scale,0,0,scale,0,0)
+}
+addEventListener('resize',size);size()
+let finger
+ui.onpointerdown=e=>{unlock();ui.setPointerCapture(e.pointerId);finger=[e.clientX,e.clientY,e.pointerId]}
+ui.onpointercancel=()=>finger=null
+ui.onpointerup=e=>{
+ if(!finger||finger[2]!==e.pointerId)return
+ let dx=e.clientX-finger[0],dy=e.clientY-finger[1];finger=null
+ if(Math.max(Math.abs(dx),Math.abs(dy))>22&&game.mode===1)
+  game.Command(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'))
+ else game.Tap(e.clientX/innerWidth*game.width,e.clientY/innerHeight*game.height)
+}
+addEventListener('keydown',e=>{
+ const key={ArrowUp:'up',KeyW:'up',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'down',KeyS:'down',Space:'play',KeyR:'play',Enter:'play',Escape:'back',KeyP:'back'}[e.code]
+ if(key&&!e.repeat){e.preventDefault();unlock();game.Command(key)}
+})
+addEventListener('blur',()=>{game.Pause();finger=null})
+let last,quality=game.quality
+function render(now){
+ if(quality!==game.quality){quality=game.quality;size()}
+ const dt=last?(now-last)*.001:0;last=now
+ game.Tick(dt);if(gl)gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);game.Scene(aspect);renderer.finish()
+ ctx.clearRect(0,0,game.width,game.height);game.Hud();requestAnimationFrame(render)
+}
+atlas.onload=()=>{byId('status').remove();requestAnimationFrame(render)}
+atlas.src='data:image/png;base64,'+assets.atlas
+</script></body></html>
