@@ -2,6 +2,8 @@
 
 **Developed by Arham**
 
+[Play Metro Dash online](https://metro-dash-arham.vercel.app/) · [Play without WebGL](https://metro-dash-arham.vercel.app/?cpu=1)
+
 Run along three coastal metro tracks, dodge oncoming trains, slide below signs and take the ramps onto train roofs. Play with arrow keys or swipe on a touch screen.
 
 [Download the project](https://github.com/261980076-lab/MetroDash/archive/refs/heads/main.zip) and extract the ZIP. For instant offline play, open [Build/MetroDash.html](Build/MetroDash.html) from the extracted folder in Chrome or Edge.
@@ -24,6 +26,12 @@ The first four encounters introduce dodging, jumping, sliding and ramp access. F
 
 The main project uses the Universal Render Pipeline. To generate a separate version using Unity’s Built-in Render Pipeline, run `python Source/Lite/package_lite.py` in the project folder. Extract `Build/MetroDash-Unity-Lite.zip` to a new folder and open MetroDashLite in Unity Hub. Choose MetroDash → Play Metro Dash. This keeps the main project intact.
 
+## Hosting on Vercel
+
+The Vercel project publishes `Build/MetroDash.html` as the home page on each push to main. The four functions in `api/` use `Backend/vercel.js` and a private Vercel Blob store. Connect a private store through Vercel Storage before deploying your own copy. Keep its read/write token in Vercel's environment settings. Production and preview use separate paths.
+
+The hosted service saves guest stats, the last 20 runs, and the best score per player. It checks the last 256 run IDs for duplicates. It uses conditional writes to handle simultaneous runs. The browser still keeps the wallet, outfits and unlocked runners on the current device. Run `node --test Source/Tests/hosted.test.js` after `npm ci` to test without cloud credentials.
+
 ## Backend
 
 Backend/server.py is a small private Python and SQLite service. A fresh database is created on first launch. The browser and Unity maintain independent, random guest credentials. The service stores a digest of the guest credential. Do not share the local credential. No email or password is required.
@@ -35,7 +43,7 @@ Backend/server.py is a small private Python and SQLite service. A fresh database
 | GET /api/profile | Guest totals and last 20 runs |
 | GET /api/leaderboard | Top five best scores and current guest rank |
 
-The three player endpoints take the X-Metro-Guest header with 32 random bytes encoded as 64 lowercase hex digits. Run IDs use 32 lowercase hex digits. The online client queues up to 100 unfinished submissions for retry at startup, after another run, or when the leaderboard opens. The standalone HTML file never contacts a server. Purchases, settings and unlocks are local. This private service accepts client-reported run statistics. Public competitive use would require server-side gameplay validation, rate limits, account recovery and production hosting.
+The three player endpoints take the X-Metro-Guest header with 32 random bytes encoded as 64 lowercase hex digits. Run IDs use 32 lowercase hex digits. The online client queues up to 100 unfinished submissions for retry at startup, after another run, or when the leaderboard opens. The standalone HTML file never contacts a server. Purchases, settings and unlocks are local. The leaderboard is for casual play. Both servers validate the reported numbers but trust the client to report what happened. Competitive play would require server-side gameplay validation, rate limits and account recovery.
 
 ## Source and checks
 

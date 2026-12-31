@@ -21,3 +21,6 @@ obj/
 .DS_Store
 *.sqlite3*
 __pycache__/
+/dist/
+.vercel/
+.env*
