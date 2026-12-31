@@ -38,14 +38,14 @@ Shader "MetroDash/Coastal"
             }
             half4 Frag(Varyings i) : SV_Target
             {
-                float3 rgb = lerp(i.tint,float3(.767,.89,1),.895*smoothstep(4,115,i.depth));
+                float3 rgb = lerp(i.tint,float3(.72,.80,.84),.76*smoothstep(12,123,i.depth));
                 if (_Sky > .5)
                 {
                     float3 direction = normalize(i.ray);
-                    rgb = lerp(float3(.988,.934,.818),float3(.338,.85,1),smoothstep(-.054,.196,direction.y));
-                    rgb = lerp(rgb,float3(.025,.551,.987),smoothstep(.127,.49,direction.y));
+                    rgb = lerp(float3(.997,.861,.705),float3(.35,.68,.83),smoothstep(-.065,.205,direction.y));
+                    rgb = lerp(rgb,float3(.08,.32,.54),smoothstep(.12,.68,direction.y));
                     float glow = saturate(dot(direction,normalize(float3(-.44,.35,1))));
-                    rgb += float3(.9,.68,.35)*pow(glow,36.0);
+                    rgb += float3(.32,.19,.065)*pow(glow,18.0);
                 }
                 #ifndef UNITY_COLORSPACE_GAMMA
                     rgb = GammaToLinearSpace(saturate(rgb));

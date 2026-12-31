@@ -71,7 +71,7 @@ public sealed class RunnerGame : MonoBehaviour, IPlatform
     public int Rank(int index) => backend.Rank(index);
     public void Camera(double x,double y,double z,double yaw,double pitch,double fov)
     {
-        world.Begin(new Vector3((float)x,(float)y,(float)z),Quaternion.Euler((float)pitch,(float)yaw,0),(float)fov,game.quality!=0);
+        world.Begin(new Vector3((float)x,(float)y,(float)z),Quaternion.Euler((float)pitch,(float)yaw,0),(float)fov,game.quality>=2);
     }
     public void Model(string id,double x,double y,double z,double pitch,double yaw,double roll,double sx,double sy,double sz)
     {
@@ -94,7 +94,7 @@ public sealed class RunnerGame : MonoBehaviour, IPlatform
         {
             lastQuality=game.quality;
             QualitySettings.vSyncCount=0;
-            Application.targetFrameRate=game.quality==1 ? 60 : 30;
+            Application.targetFrameRate=game.quality>=1 ? 60 : 30;
         }
         game.Scene((double)Screen.width/Math.Max(1,Screen.height));
         world.End();

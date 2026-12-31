@@ -25,8 +25,10 @@ uniform vec3 center, origin;
 uniform vec2 lens;
 varying vec3 col;
 varying vec3 ray;
+varying vec3 localPos;
 varying float depth;
 void main(){
+ localPos=pos;
  ray=object*pos+center-origin;
  vec3 local=eye*ray;
  col=tint;
@@ -36,18 +38,32 @@ void main(){
 const frag=`precision highp float;
 varying vec3 col;
 varying vec3 ray;
+varying vec3 localPos;
 varying float depth;
 uniform bool sky;
+uniform float surface;
+uniform float detail;
+float grains(vec3 q){return fract(sin(dot(q,vec3(12.9898,78.233,37.719)))*43758.5453);}
 void main(){
  vec3 direction=normalize(ray);
- vec3 horizon=vec3(.988,.934,.818);
- vec3 azure=mix(horizon,vec3(.338,.85,1.),smoothstep(-.054,.196,direction.y));
- azure=mix(azure,vec3(.025,.551,.987),smoothstep(.127,.49,direction.y));
- float sun=pow(max(dot(direction,normalize(vec3(-.44,.35,1.))),.0),36.);
- azure+=vec3(.9,.68,.35)*sun;
- float mist=smoothstep(4.,115.,depth);
- vec3 finalColor=mix(col,vec3(.767,.89,1.),mist*.895);
- gl_FragColor=vec4(sky?azure:finalColor,1.);
+ vec3 horizon=vec3(.997,.861,.705);
+ vec3 azure=mix(horizon,vec3(.35,.68,.83),smoothstep(-.065,.205,direction.y));
+ azure=mix(azure,vec3(.08,.32,.54),smoothstep(.12,.68,direction.y));
+ float d=max(dot(direction,normalize(vec3(-.44,.35,1.))),0.);
+ float glow=pow(d,18.);
+ azure+=vec3(.32,.19,.065)*glow+vec3(.65,.39,.18)*pow(d,850.);
+ float mist=smoothstep(12.,123.,depth);
+ vec3 base=col*vec3(1.04,1.0,.95);
+ if(detail>1.5 && surface>.5 && surface<2.5){
+   float g=grains(floor(localPos*(surface<1.5?27.:19.)));
+   float near=1.-smoothstep(12.,44.,depth);
+   base*=1.+(g-.5)*near*(surface<1.5?.16:.07);
+ }
+ vec3 finalColor=mix(base,vec3(.72,.80,.84),mist*.76);
+ if(surface>2.5){
+   float alpha=(1.-smoothstep(.12,.50,length(localPos.xz)))*.53;
+   gl_FragColor=vec4(.035,.055,.09,alpha);
+ }else gl_FragColor=vec4(sky?azure:finalColor,1.);
 }`
 let program=gl.createProgram()
 for(let [type,src] of [[gl.VERTEX_SHADER,vert],[gl.FRAGMENT_SHADER,frag]]){
@@ -58,7 +74,7 @@ for(let [type,src] of [[gl.VERTEX_SHADER,vert],[gl.FRAGMENT_SHADER,frag]]){
 gl.linkProgram(program);gl.useProgram(program)
 if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
 const uniform=n=>gl.getUniformLocation(program,n)
-const eye=uniform('eye'),origin=uniform('origin'),lens=uniform('lens'),object=uniform('object'),center=uniform('center'),sky=uniform('sky')
+const eye=uniform('eye'),origin=uniform('origin'),lens=uniform('lens'),object=uniform('object'),center=uniform('center'),sky=uniform('sky'),surface=uniform('surface'),detail=uniform('detail')
 const position=gl.getAttribLocation(program,'pos'),color=gl.getAttribLocation(program,'tint')
 gl.enableVertexAttribArray(position);gl.enableVertexAttribArray(color)
 gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
@@ -71,11 +87,14 @@ renderer={
  },
  Model(id,x,y,z,p,r,t,a,b,c){
   const m=models[id]
-  gl.uniformMatrix3fv(object,false,rotation(p,r,t,a,b,c));gl.uniform3f(center,x,y,z);gl.uniform1i(sky,id==='sky'?1:0)
+  gl.uniformMatrix3fv(object,false,rotation(p,r,t,a,b,c));gl.uniform3f(center,x,y,z);gl.uniform1i(sky,id==='sky'?1:0);gl.uniform1f(detail,game.quality)
+  gl.uniform1f(surface,id==='shadow'?3:(id==='track'||id==='railDetail'||id==='sidewalk'?1:(id.startsWith('block')||id==='ruby'||id==='aqua'||id==='express'?2:0)))
+  if(id==='shadow'){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
   gl.bindBuffer(gl.ARRAY_BUFFER,m.v);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.e)
   gl.vertexAttribPointer(position,3,gl.FLOAT,false,16,0)
   gl.vertexAttribPointer(color,3,gl.UNSIGNED_BYTE,true,16,12)
   gl.drawElements(gl.TRIANGLES,m.ni,gl.UNSIGNED_SHORT,0)
+  if(id==='shadow'){gl.depthMask(true);gl.disable(gl.BLEND)}
  },
  resize(w,h){gl.viewport(0,0,w,h)},
  finish(){}
@@ -161,18 +180,24 @@ const port={
   if(cue==='stop'){track.pause();return}
   if(cue==='music'){track.play().catch(()=>{});return}
   if(!sound)return
-  const [start,end,len]=({coin:[1090,1710,.095],jump:[250,780,.2],crash:[240,40,.33],power:[370,1260,.24],swipe:[316,78,.115]})[cue]
+  const [start,end,len]=({coin:[1200,2080,.135],jump:[240,710,.18],crash:[185,38,.37],power:[370,1260,.24],swipe:[316,78,.115]})[cue]
   const o=sound.createOscillator(),g=sound.createGain(),t=sound.currentTime
   o.type=cue==='crash'?'sawtooth':'sine';o.frequency.value=start;o.frequency.exponentialRampToValueAtTime(end,t+len)
-  g.gain.value=.077;g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g);g.connect(sound.destination);o.start(t);o.stop(t+len)
+  g.gain.value=.001;g.gain.exponentialRampToValueAtTime(.071,t+.009);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g);g.connect(sound.destination);o.start(t);o.stop(t+len)
+  if(cue==='coin'){
+   const harmonic=sound.createOscillator(),tail=sound.createGain()
+   harmonic.type='sine';harmonic.frequency.setValueAtTime(2350,t+.035);harmonic.frequency.exponentialRampToValueAtTime(2510,t+.13)
+   tail.gain.setValueAtTime(.0001,t+.035);tail.gain.exponentialRampToValueAtTime(.026,t+.043);tail.gain.exponentialRampToValueAtTime(.0001,t+.20)
+   harmonic.connect(tail);tail.connect(sound.destination);harmonic.start(t+.035);harmonic.stop(t+.20)
+  }
  }
 }
 function unlock(){try{sound??=new AudioContext();if(sound.state==='suspended')sound.resume()}catch{}}
 game.Init(port,Date.now()%65535);syncRuns()
 function size(){
- const dpr=Math.min(devicePixelRatio,game.quality?2:1,1920/innerWidth,2048/innerHeight)
+ const dpr=Math.min(devicePixelRatio,[.85,1,1.5,2][game.quality],1920/innerWidth,2048/innerHeight)
  ui.width=Math.round(innerWidth*dpr);ui.height=Math.round(innerHeight*dpr)
- const factor=gl?1:Math.min(1,Math.sqrt((game.quality?455000:182000)/(ui.width*ui.height)))
+ const factor=gl?1:Math.min(1,Math.sqrt([130000,240000,360000,455000][game.quality]/(ui.width*ui.height)))
  canvas.width=Math.max(1,Math.round(ui.width*factor));canvas.height=Math.max(1,Math.round(ui.height*factor))
  renderer.resize(canvas.width,canvas.height)
  aspect=canvas.width/canvas.height;game.Resize(aspect)
@@ -191,7 +216,7 @@ ui.onpointerup=e=>{
 }
 addEventListener('keydown',e=>{
  const key={ArrowUp:'up',KeyW:'up',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'down',KeyS:'down',Space:'play',KeyR:'play',Enter:'play',Escape:'back',KeyP:'back'}[e.code]
- if(key&&!e.repeat){e.preventDefault();unlock();game.Command(key)}
+ if(key&&!e.repeat){e.preventDefault();unlock();game.Command(e.code==='Space'&&game.mode===1?'up':key)}
 })
 addEventListener('blur',()=>{game.Pause();finger=null})
 let last,quality=game.quality

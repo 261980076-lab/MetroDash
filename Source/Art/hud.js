@@ -5,7 +5,7 @@ for (const [name,alias] of [['lilita-one','Lilita'],['titan-one','Titan']]){
  const file='node_modules/@fontsource/'+name+'/files/'+name+'-latin-400-normal.woff2'
  if(!GlobalFonts.registerFromPath(file,alias))throw Error(file)
 }
-const ink='#142049',light='#FFFFFF',yellow='#FFDD26',cold='#274d89',aqua='#49edff'
+const ink='#102031',light='#FFFFFF',yellow='#F3C86E',cold='#24465A',aqua='#78E0E1'
 let sheets=[],c
 function tile(name,w,h,draw,res=1.8){
  let canvas=createCanvas(Math.ceil(w*res),Math.ceil(h*res));c=canvas.getContext('2d')
@@ -45,18 +45,18 @@ tile('logo',550,320,()=>{
  for(let [x,y,s] of [[197,-106,28],[-161,-111,17],[-178,78,17],[195,72,23]]){spark(x,y,s+6,ink);spark(x,y,s,'#fffbd4')}
 })
 function button(w,h,gold=false){
- let rad=Math.min((h-12)/2,26)
- rect(ink,2,2,w-4,h-4,rad+3)
- rect(gold?'#e4770a':'#1762ad',6,6,w-12,h-13,rad)
- rect(gold?'#fff5a7':'#adfcff',6,6,w-12,h-20,rad)
- rect(gold?grad(10,h-20,'#ffed49','#ffc10a'):grad(10,h-20,'#38ddef','#1599e7'),7,10,w-14,h-23,rad)
+ const rad=Math.min((h-12)/2,18)
+ rect('#091725e8',2,4,w-4,h-4,rad+4)
+ rect(gold?'#b98136':'#456b82',5,5,w-10,h-13,rad+1)
+ rect(gold?grad(7,h-15,'#ffe49a','#d99b37'):grad(7,h-15,'#315e73','#1c344e'),7,7,w-14,h-18,rad)
+ rect(gold?'#fff1bc':'#8db5bf',12,9,w-24,2,1)
 }
 for(let [name,str] of Object.entries({play:'PLAY',resume:'RESUME',retry:'RETRY',equip:'EQUIP',char1:'1,000',char2:'3,000',char3:'6,000',char4:'12,000',char5:'30,000',buy1:'100 COINS',buy2:'220 COINS',buy3:'400 COINS',ok:'GOT IT'}))tile(name,264,86,(w,h)=>{
  button(w,h,true)
  if(name.startsWith('char'))cash(47,39)
  if(name==='play')path(ink,[[53,22],[53,55],[80,39]])
  label(str,w/2+(name==='play'?17:0),h/2-5,name==='play'?50:37,ink)
- spark(w-21,16,10,light)
+ spark(w-21,16,7,'#fff2c4')
 })
 function cash(x,y){
  circle('#a95809',x,y+1,17);circle('#fff8a3',x,y,16);circle('#ffba06',x,y,14);circle('#f48800',x,y,10)
@@ -68,7 +68,7 @@ function trophy(x,y){
  rect(grad(y-12,18,'#fff591','#ffbf00'),x-10,y-13,20,19,[2,2,9,9]);spark(x,y-5,5,light)
 }
 for(let key of ['bank','top','points','range'])tile(key,164,53,(w,h)=>{
- rect('#101c45d9',1,1,w-2,h-2,26)
+ rect('#101e2ee8',1,1,w-2,h-2,15);rect('#507181',4,4,w-8,1.7,1)
  if(key==='bank')cash(26,26)
  if(key==='top')trophy(26,26)
  if(key==='points')path(yellow,Array.from({length:10},(_,i)=>[26+Math.sin(i*.6283)*(i%2?8:17),26-Math.cos(i*.6283)*(i%2?8:17)]))
@@ -102,17 +102,17 @@ tile('wash',24,24,()=>rect('#0e1642',0,0,24,24))
 tile('white',24,24,()=>rect(light,0,0,24,24))
 tile('fill',6,6,()=>rect(aqua,0,0,6,6))
 tile('panel',384,456,(w,h)=>{
- rect(ink,1,1,w-2,h-2,40);rect('#64daf9',6,6,w-12,h-16,35);rect(grad(10,h,'#264477','#162451'),9,10,w-18,h-23,31)
+ rect('#0a1526f5',1,1,w-2,h-2,23);rect('#557787',4,4,w-8,h-10,20);rect(grad(8,h,'#183749','#0e2033'),6,6,w-12,h-15,19);rect('#8faeb9',22,13,w-44,1.5,1)
 })
 for(const [key,str] of Object.entries({paused:'PAUSED',over:'RUN OVER',record:'NEW BEST!',leaders:'TOP RUNS',hero0:'MANGO',hero1:'NOVA',hero2:'PIP',hero3:'BOLT',hero4:'NORI',hero5:'ORBIT',controls:'HOW TO PLAY',outfits:'OUTFITS',skin0:'HARBOR',skin1:'EMBER',skin2:'AQUA',skin3:'DUSK',goals:'MISSIONS',settings:'SETTINGS'}))tile(key,332,64,(w,h)=>{
- label(str,w/2,h/2+2,key==='controls'?38:44,'#071b36',7);label(str,w/2,h/2-2,key==='controls'?38:44,grad(11,40,'#fffdb8','#ffbf0d'),4)
+ label(str,w/2,h/2+2,key==='controls'?38:40,'#071b36',4);label(str,w/2,h/2-2,key==='controls'?38:40,grad(11,40,'#fff7dc','#efbf75'),1)
 })
-for(const [key,str] of Object.entries({offline:'OFFLINE   •   LOCAL BEST',rank:'YOUR RANK',empty:'FINISH A RUN TO RANK',leap:'JUMP OVER THE BARRIER',roll:'SLIDE UNDER THE SIGN',dodge:'SWITCH LANES',ramp:'RUN UP THE RAMP',magnet:'COIN MAGNET',shield:'SHIELD ON',saved:'SHIELD SAVE!',short:'COLLECT MORE COINS',exitRun:'BACK TO MENU',score:'SCORE',help1:'LEFT / RIGHT     CHANGE LANE',help2:'UP / SPACE     JUMP',help3:'DOWN     SLIDE',help4:'SWIPE OR USE ARROW KEYS',help5:'P / ESC     PAUSE',hint0:'SWIPE LEFT / RIGHT',hint1:'SWIPE UP TO JUMP',hint2:'SWIPE DOWN TO SLIDE'}))tile(key,332,48,(w,h)=>{
+for(const [key,str] of Object.entries({offline:'OFFLINE   •   LOCAL BEST',rank:'YOUR RANK',empty:'FINISH A RUN TO RANK',leap:'JUMP OVER THE BARRIER',roll:'SLIDE UNDER THE SIGN',dodge:'SWITCH LANES',ramp:'RUN UP THE RAMP',magnet:'2× COIN BOOST',shield:'SHIELD ON',saved:'SHIELD SAVE!',short:'COLLECT MORE COINS',exitRun:'BACK TO MENU',score:'SCORE',help1:'LEFT / RIGHT     CHANGE LANE',help2:'UP / SPACE     JUMP',help3:'DOWN     SLIDE',help4:'SWIPE OR USE ARROW KEYS',help5:'P / ESC     PAUSE',hint0:'SWIPE LEFT / RIGHT',hint1:'SWIPE UP TO JUMP',hint2:'SWIPE DOWN TO SLIDE'}))tile(key,332,48,(w,h)=>{
  if(!key.startsWith('help')&&key!=='score')rect(key==='exitRun'?'#365384':'#101c46eb',1,1,w-2,h-2,23)
  label(str,w/2,h/2-1,22,key==='help4'||key==='score'?aqua:light)
 })
 tile('credit',220,39,()=>label('Developed by Arham',110,19,21,light,4))
-for(let [key,txt] of Object.entries({settingsBtn:'SETTINGS',goalsBtn:'MISSIONS',switch0:'CHARACTERS   ›',switch1:'OUTFITS   ›',audio0:'SOUND   ON',audio1:'SOUND   OFF',detail0:'GRAPHICS   ECO',detail1:'GRAPHICS   HIGH',touch0:'TOUCH BUTTONS   OFF',touch1:'TOUCH BUTTONS   ON',claim:'CLAIM',done:'DONE',wait:'LOCKED',earned:'CLAIMED',helpBtn:'CONTROLS'})){
+for(let [key,txt] of Object.entries({settingsBtn:'SETTINGS',goalsBtn:'MISSIONS',switch0:'CHARACTERS   ›',switch1:'OUTFITS   ›',audio0:'SOUND   ON',audio1:'SOUND   OFF',detail0:'GRAPHICS   LOW',detail1:'GRAPHICS   MEDIUM',detail2:'GRAPHICS   HIGH',detail3:'GRAPHICS   ULTRA',touch0:'TOUCH BUTTONS   OFF',touch1:'TOUCH BUTTONS   ON',claim:'CLAIM',done:'DONE',wait:'LOCKED',earned:'CLAIMED',helpBtn:'CONTROLS'})){
  let w=key==='settingsBtn'||key==='goalsBtn'?158:(['claim','wait','earned'].includes(key)?113:304)
  tile(key,w,56,()=>{
   if(key==='wait'||key==='earned')rect('#173265',1,2,w-2,48,21)

@@ -3,7 +3,7 @@
 function softwareRenderer(canvas,models){
  const surface=canvas.getContext('2d',{alpha:false})
  let width,height,frame,pixels,depth,view,ox,oy,oz,focal,cx,cy
- const N=8192
+ const N=65536
  const X=new Float32Array(N),Y=new Float32Array(N),Z=new Float32Array(N)
  const U=new Float32Array(N),V=new Float32Array(N),D=new Float32Array(N)
  const visibility=new Uint8Array(N)
@@ -20,7 +20,7 @@ function softwareRenderer(canvas,models){
   depth.fill(0)
   for(let row=0;row<height;row++){
    const a=Math.max(0,Math.min(1,((cy-row)/focal-Math.tan(pitch*deg)+.043)*3.7))
-   const color=0xff000000|((225+30*a)<<16)|((244-61*a)<<8)|(249-210*a)|0
+   const color=0xff000000|((180+23*a)<<16)|((219-76*a)<<8)|(245-198*a)|0
    pixels.fill(color,row*width,row*width+width)
   }
  }
@@ -95,10 +95,10 @@ function softwareRenderer(canvas,models){
    const clipped=(visibility[a]|visibility[b]|visibility[c])&16
    if(!clipped&&(U[b]-U[a])*(V[c]-V[a])-(U[c]-U[a])*(V[b]-V[a])<.045)continue
    const fog=Math.min(1,Math.max(0,(Z[a]+Z[b]+Z[c]-12)/333))
-   const f=fog*fog*(3-2*fog)*.895,g=(1-f)/3
-   const red=(rgb[a*16+12]+rgb[b*16+12]+rgb[c*16+12])*g+196*f
-   const green=(rgb[a*16+13]+rgb[b*16+13]+rgb[c*16+13])*g+227*f
-   const blue=(rgb[a*16+14]+rgb[b*16+14]+rgb[c*16+14])*g+255*f
+   const f=fog*fog*(3-2*fog)*.76,g=(1-f)/3
+   const red=(rgb[a*16+12]+rgb[b*16+12]+rgb[c*16+12])*g+184*f
+   const green=(rgb[a*16+13]+rgb[b*16+13]+rgb[c*16+13])*g+204*f
+   const blue=(rgb[a*16+14]+rgb[b*16+14]+rgb[c*16+14])*g+214*f
    const col=0xff000000|(blue<<16)|(green<<8)|red
    if(clipped)clip(a,b,c,col)
    else triangle(U[a],V[a],D[a],U[b],V[b],D[b],U[c],V[c],D[c],col)

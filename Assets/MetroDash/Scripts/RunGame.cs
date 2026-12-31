@@ -39,7 +39,7 @@ namespace MetroDash
         public bool committed = true;
         public int mode, difficulty, best, wallet, outfit, selection, unlocked, target, score, coins, row, seed, muted;
         public double distance, speed, runnerX, foot, vertical, slide, phase, magnet, guard, grace, timer, intro, hint, flash;
-        public double width, height, nextRow, bounce, deadTime, clickX, clickY, cameraLift, requestJump;
+        public double width, height, nextRow, bounce, deadTime, clickX, clickY, cameraLift, requestJump, cameraX;
         public bool record, tapping, wide;
         public string message = "";
         public string reason = "";
@@ -52,7 +52,7 @@ namespace MetroDash
             totalCoins = port.Read("totalCoins", 0);
             claimed = port.Read("claimed", 0);
             farthest = port.Read("farthest", 0);
-            quality = port.Read("quality", 1);
+            quality = Math.Max(0, Math.Min(3, port.Read("graphicsV2", port.Read("quality", 1) == 0 ? 0 : 2)));
             buttons = port.Read("buttons", 0);
             avatar = port.Read("avatar", 0);
             characters = port.Read("characters", 1);
@@ -94,6 +94,7 @@ namespace MetroDash
             distance = 0;
             runnerX = 0;
             cameraLift = 0;
+            cameraX = 0;
             foot = 0;
             slide = 0;
             flash = 0;
@@ -299,7 +300,8 @@ namespace MetroDash
             vertical -= dt * 28;
             foot = Math.Max(surface, foot + vertical * dt);
             if (foot <= surface) vertical = 0;
-            cameraLift = Mix(cameraLift, Math.Min(3.6, foot) * (surface > .1 ? .84 : .32), dt * 7);
+            cameraLift = Mix(cameraLift, Math.Min(3.6, foot) * (surface > .1 ? .84 : .32), 1 - Math.Exp(-dt * 7));
+            cameraX = Mix(cameraX, runnerX, 1 - Math.Exp(-dt * 8));
             for (int j = 0; j < items.Count; j++)
             {
                 Item it = items[j];
@@ -307,15 +309,15 @@ namespace MetroDash
                 double dx = Math.Abs(it.lane * 3.35 - runnerX);
                 if (it.kind >= 6)
                 {
-                    bool pull = magnet > 0 && it.kind == 6 && it.z < 5 && it.z > -.75;
-                    if (pull || (dx < 1.18 && Math.Abs(it.z) < .77 && Math.Abs(foot + 1 - it.y) < 1.62))
+                    if (dx < 1.18 && Math.Abs(it.z) < .77 && Math.Abs(foot + 1 - it.y) < 1.62)
                     {
                         it.gone = true;
                         bounce = .18;
                         if (it.kind == 6)
                         {
-                            coins += 10;
-                            wallet += 10;
+                            int earnedCoins = magnet > 0 ? 20 : 10;
+                            coins += earnedCoins;
+                            wallet += earnedCoins;
                             port.Save("wallet", wallet);
                             Cue("coin");
                         }
@@ -351,12 +353,12 @@ namespace MetroDash
             double pan = depot ? 0 : Clamp(intro * 1.6);
             pan = pan * pan * (3 - 2 * pan);
             double angle = landscape ? -Math.Min(25, aspect * 10.4) : 0;
-            double camX = runnerX * (landscape ? .55 : .83);
+            double camX = cameraX * (landscape ? .63 : .85);
             double zoom = landscape ? 1 : Clamp((1.12 - aspect) * 1.5);
             double startFov = landscape ? 44 : 62 + 10 * Clamp((aspect - .48) * 6);
             double runFov = (landscape ? 51 : 55 + 14 * zoom) + (speed - 11) * .33;
             double shake = flash * Math.Sin(timer * 53);
-            port.Camera(camX + shake, Mix(1.32, 4.11 + cameraLift, pan), Mix(-4.68, landscape ? -6.45 : -7.32, pan),
+            port.Camera(camX + shake, Mix(1.32, 4.02 + cameraLift + .025 * Math.Sin(phase * 2), pan), Mix(-4.68, landscape ? -6.55 : -7.32, pan),
                         angle * (1 - pan), Mix(1.1, 13.25, pan), Mix(startFov, runFov, pan));
             Draw("sky", 0, 0, 0);
             Draw("water", 0, 0, 0);
@@ -364,15 +366,22 @@ namespace MetroDash
             for (int i = -3; i <= 3; i++)
                 Draw("cloud", i * 18 + 3 * Math.Sin(timer * .07 + i), 15 + (i * i * 7 % 11), 62 + 3 * i, 0, 1.43 + .23 * Math.Sin(i));
             Draw("blimp", 12 - (timer * .69 % 42), 10 + Math.Sin(timer * .86) * .4, 38, 17, .77);
-            for (int i = -1; i <= 7; i++) Draw("track", 0, 0, 12 * i - distance % 12);
+            for (int i = -1; i <= 7; i++)
+            {
+                double trackZ = 12 * i - distance % 12;
+                Draw("track", 0, 0, trackZ);
+                if (quality >= 2 && i <= (quality == 3 ? 5 : 2)) Draw("railDetail", 0, 0, trackZ);
+            }
             int segment = (int)Math.Floor(distance / 9);
-            for (int i = -1; i <= (quality == 1 ? 9 : 6); i++)
+            for (int i = -1; i <= (quality >= 2 ? 9 : (quality == 1 ? 7 : 6)); i++)
             {
                 int n = i + segment + 96;
                 double z = i * 9 - distance % 9;
                 for (int s = -1; s <= 1; s += 2)
                 {
                     double turn = s > 0 ? 180 : 0;
+                    if (quality >= 1) Draw("sidewalk", s * 8.48, 0, z, turn);
+                    if (quality >= 2 && n % 3 == 1 && i < 5) Draw("avenue", s * 6.87, .26, z + 2, turn);
                     int design = (n * 7 + s * 3) % 17;
                     if (design < 10)
                         Draw("block" + (n + s * 2) % 5, s * (11.54 + .34 * (n % 3)), 0, z, turn);
@@ -410,13 +419,7 @@ namespace MetroDash
                     if (it.kind >= 6 && it.z > -2 && it.z < 65)
                     {
                         double spin = timer * 4.34 + it.z * .15;
-                        if (magnet > 0 && it.kind == 6)
-                        {
-                            double pull = Clamp((10 - it.z) / 5);
-                            x = Mix(x, runnerX, pull);
-                            y = Mix(y, foot + 1, pull);
-                        }
-                        Draw(it.kind == 6 ? "coin" : (it.kind == 7 ? "magnet" : "shield"), x, y + .087 * Math.Sin(spin), it.z, Math.Sin(spin) * (it.kind == 6 ? 62 : 19));
+                        Draw(it.kind == 6 ? "coin" : (it.kind == 7 ? "magnet" : "shield"), x, y + .087 * Math.Sin(spin), it.z, it.kind == 6 ? spin * 57.2958 : Math.Sin(spin) * 19);
                         double glint = Math.Max(0, Math.Cos(spin * 1.6));
                         if (glint > .12 && it.z < 32) Draw("spark", x + .22, y + .24, it.z - .18, 0, glint * .159);
                     }
@@ -429,7 +432,7 @@ namespace MetroDash
         public void Runner(bool depot, double pan)
         {
             int suit = depot ? selection : outfit;
-            double bob = depot ? Math.Sin(timer * 3.07) * .023 : .097 * Math.Abs(Math.Sin(phase));
+            double bob = depot ? Math.Sin(timer * 3.07) * .021 : .068 * Math.Abs(Math.Sin(phase));
             bool rolling = !depot && slide > 0;
             bool air = !depot && Math.Abs(vertical) > .04;
             double turn = Mix(17 + Math.Sin(timer * 1.51) * 5, 180, pan);
@@ -451,9 +454,9 @@ namespace MetroDash
                     if (it.z <= 0) shadowY = 3.599;
                     else if (it.kind == 5 && it.z < 6) shadowY = .116 + (6 - it.z) * .57;
                 }
-            port.Model("shadow", runnerX, shadowY, 0, 0, 0, 0, 1.316, 1, .86);
+            port.Model("shadow", runnerX, shadowY, 0, 0, 0, 0, 1.316 + (foot - shadowY) * .11, 1, .86 + (foot - shadowY) * .09);
             double leanX = runnerX + lean * .17;
-            port.Model("body" + suit, leanX, baseY, 0, depot ? 0 : -9 - roll * 38, yaw + stride * 9, lean * 12, 1, size, 1);
+            port.Model("body" + suit, leanX, baseY, 0, depot ? 0 : -12 - roll * 28, yaw + stride * 5, lean * 12, 1, size, 1);
             string head = "head" + suit;
             if (previewAvatar == 1) head = "nova";
             if (previewAvatar == 2) head = "panda";
@@ -465,9 +468,9 @@ namespace MetroDash
             if (previewAvatar == 0 || previewAvatar == 2) port.Model("tail" + suit, runnerX + .177 * sr, baseY + .03, .177 * cr, 9 * Math.Cos(timer * 7), yaw + Math.Sin(timer * 4.56) * 14, 11 * Math.Sin(timer * 5), 1, size, 1);
             for (int s = -1; s <= 1; s += 2)
             {
-                double swing = depot ? s * 6 : (air ? s * 46 + 19 : s * stride * 52 + 9);
+                double swing = depot ? s * 6 : (air ? s * 43 + 17 : s * stride * 47 + 7);
                 if (rolling) swing = 49;
-                double bend = depot ? -3 : (air ? -54 : -Math.Max(8, 53 * (1 - s * Math.Cos(phase))));
+                double bend = depot ? -3 : (air ? -48 : -Math.Max(9, 47 * (1 - s * Math.Cos(phase))));
                 if (rolling) bend = -82;
                 double theta = swing * .01745329252;
                 double lx = runnerX + s * .17 * cr;
@@ -475,7 +478,7 @@ namespace MetroDash
                 port.Model("leg" + suit, lx, baseY, lz, swing, yaw, s * 4, 1, 1, 1);
                 port.Model("shoe" + suit, lx - sr * .326 * Math.Sin(theta), baseY - .326 * Math.Cos(theta),
                            lz - cr * .326 * Math.Sin(theta), swing + bend, yaw - s * 9, 0, 1, 1, 1);
-                double arm = depot ? 11 + Math.Sin(timer * 3) * s * 6 : -stride * s * 69 + 13;
+                double arm = depot ? 11 + Math.Sin(timer * 3) * s * 6 : -stride * s * 55 + 16;
                 if (air) arm = -s * 95 + 24;
                 port.Model("arm" + suit, leanX + s * .337 * cr, baseY + .473 * size, -s * .337 * sr, rolling ? 60 : arm, yaw, s * (depot ? 19 : (air ? 32 : 12)), 1, 1, 1);
             }
@@ -485,8 +488,14 @@ namespace MetroDash
                 Draw("ring", runnerX, foot + 1.2, 0, timer * 211, 1.346);
             }
             if (!depot && bounce > 0)
-                for (int s = -1; s <= 1; s += 2)
-                    Draw("spark", runnerX + s * (1.2 - bounce * 3), foot + 1.7 - bounce * 6, -.358, 0, bounce * .98);
+            {
+                double spread = (.18 - bounce) * 5;
+                for (int k = 0; k < (quality >= 2 ? 10 : 5); k++)
+                {
+                    double angle = k * 2.399 + timer * .5;
+                    Draw(k % 3 == 0 ? "spark" : "goldParticle", runnerX + Math.Cos(angle) * spread, foot + 1.1 + Math.Sin(angle) * spread, -.38 - spread * .56, angle * 57, bounce * .72);
+                }
+            }
             if (!depot && !air)
                 for (int j = 0; j < 5; j++)
                 {
@@ -725,8 +734,8 @@ namespace MetroDash
                 }
                 if (Button("detail" + quality, mid, cy - 24, 291, 54))
                 {
-                    quality = 1 - quality;
-                    port.Save("quality", quality);
+                    quality = (quality + 1) % 4;
+                    port.Save("graphicsV2", quality);
                 }
                 if (Button("touch" + buttons, mid, cy + 39, 291, 54))
                 {

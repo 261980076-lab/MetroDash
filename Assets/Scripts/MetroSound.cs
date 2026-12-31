@@ -13,7 +13,7 @@ public sealed class MetroSound : MonoBehaviour
         music=gameObject.AddComponent<AudioSource>();
         music.playOnAwake=false; music.loop=true; music.volume=.38f; music.spatialBlend=0;
         music.clip=Resources.Load<AudioClip>("MetroDash/coast");
-        Add("coin",.075f,980,1550,0);
+        Add("coin",.135f,1200,2080,0);
         Add("jump",.14f,240,570,.10f);
         Add("slide",.16f,380,100,.67f);
         Add("reward",.32f,430,1120,.05f);
@@ -29,7 +29,7 @@ public sealed class MetroSound : MonoBehaviour
         {
             float t=(float)i/count; phase+=Mathf.Lerp(begin,end,t)*Mathf.PI*2/sr;
             float envelope=Mathf.Min(1,t*24)*Mathf.Pow(1-t,2);
-            data[i]=envelope*.48f*(Mathf.Sin(phase)*(1-noise)+((float)rng.NextDouble()*2-1)*noise);
+            data[i]=envelope*.48f*((Mathf.Sin(phase)+.18f*Mathf.Sin(phase*2.06f))*(1-noise)+((float)rng.NextDouble()*2-1)*noise);
         }
         AudioClip clip=AudioClip.Create("Metro "+name,count,1,sr,false); clip.SetData(data,0); clips.Add(name,clip);
     }

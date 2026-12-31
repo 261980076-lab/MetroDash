@@ -14,7 +14,7 @@ function pose(x,y,z,a=0,b=0,c=0,sx=1,sy=1,sz=1){
  return new T.Matrix4().compose(new V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(a*rad,b*rad,c*rad,'YXZ')),new V(sx,sy,sz))
 }
 function group(x,y,z,a,b,c,draw,sx=1,sy=1,sz=1){let old=parent;parent=old.clone().multiply(pose(x,y,z,a,b,c,sx,sy,sz));draw();parent=old}
-const sun=new V(-.5,.86,-.48).normalize()
+const sun=new V(-.62,.73,-.48).normalize()
 function add(g,col,m,shade=1){
   m=parent.clone().multiply(m)
   const nm=new T.Matrix3().getNormalMatrix(m), p=g.attributes.position,n=g.attributes.normal
@@ -22,8 +22,8 @@ function add(g,col,m,shade=1){
   let ids=[], v=new V(), w=new V()
   for(let i=0;i<p.count;i++){
     v.fromBufferAttribute(p,i).applyMatrix4(m);w.fromBufferAttribute(n,i).applyMatrix3(nm).normalize()
-    const k=emissive?1:(.83+.13*w.y+.19*Math.max(-.4,sun.dot(w)))*shade*tint
-    let rgb=[base>>16,(base>>8)&255,base&255].map((q,j)=>Math.max(0,Math.min(255,Math.round(q*k+(emissive?0:(1-k)*[6,25,82][j])))))
+    const k=emissive?1:(.76+.12*w.y+.30*Math.max(-.55,sun.dot(w)))*shade*tint
+    let rgb=[base>>16,(base>>8)&255,base&255].map((q,j)=>Math.max(0,Math.min(255,Math.round(q*k+(emissive?0:(1-k)*[17,33,64][j])))))
     let vert=[...[v.x,v.y,v.z].map(f=>Math.round(f*5000)/5000),...rgb], key=vert.join(',')
     if(!part.lookup.has(key)){part.lookup.set(key,part.v.length);part.v.push(vert)}
     ids.push(part.lookup.get(key))
@@ -121,6 +121,12 @@ for(let [id,fur,ear,jacket,trim,shoe,hair] of [
   box(navy,0,.279,.307,.643,.667,.331,.142)
   box(shoe,0,.272,.398,.606,.618,.323,.123)
   box(trim,0,.221,.519,.527,.382,.141,.063)
+  for(let s of sides){
+   pipe(navy,[s*.244,.435,.584],[s*.244,.12,.584],.01,1,6)
+   box(navy,s*.271,.321,.476,.027,.21,.082,.01)
+   box(cream,s*.253,.136,.59,.054,.044,.028,.008)
+  }
+  box(navy,0,.504,.541,.217,.065,.12,.022)
   box(ink,0,.37,.596,.478,.036,.018,.009)
   box(trim,.152,.332,.617,.044,.096,.032,.01)
   cyl(navy,0,.178,.596,.142,.029,90)
@@ -133,6 +139,7 @@ for(let [id,fur,ear,jacket,trim,shoe,hair] of [
   cyl(navy,0,-.434,-.069,.123,.102,24)
   oval(muzzle,0,-.536,-.123,.242,.247,.267)
   oval(fur,0,-.488,-.21,.14,.158,.145)
+  for(let j=-1;j<=1;j++)pipe(ear,[j*.044,-.571,-.249],[j*.046,-.604,-.229],.006,1,5)
  })
  model('leg'+id,()=>{
   oval(dark,0,-.154,0,.295,.463,.324)
@@ -150,6 +157,8 @@ for(let [id,fur,ear,jacket,trim,shoe,hair] of [
   box(trim,0,-.217,.182,.184,.074,.023)
   for(let i=0;i<2;i++)box(white,0,-.135-i*.031,-.135-i*.071,.211,.03,.046,.012,21)
   for(let s of sides)box(trim,s*.17,-.226,-.015,.018,.058,.217,0,16)
+  for(let j=0;j<5;j++)box('9ca1a0',0,-.367,-.28+j*.095,.29,.013,.028)
+  for(let s of sides)for(let j=0;j<3;j++)box(cream,s*.166,-.269,-.191+j*.075,.013,.026,.045)
  })
  model('tail'+id,()=>{
   const path=[[0,0,0],[.185,.01,.22],[.405,.076,.356],[.557,.214,.409],[.633,.378,.433],[.643,.492,.42]]
@@ -261,7 +270,12 @@ for(let [name,livery,highlight] of [['ruby','ff3825','ff9855'],['aqua','03b9cb',
   box(livery,0,1.03,8,2.89,1.25,16,.29)
   box(livery,0,2.421,8,2.93,2.104,16.07,.48)
   box('f2fbff',0,3.444,8,2.54,.168,15.6,.08)
-  box('9cbed3',0,3.523,8,1.74,.019,14.5)
+  box('8da8b7',0,3.523,8,1.74,.019,14.5)
+  for(let z of [2.1,6.2,10.3,14.1]){
+   box('697d8b',0,3.57,z,1.37,.081,.99,.035)
+   box('a4b4c0',0,3.641,z,1.3,.12,.93,.04)
+   for(let k=-3;k<=3;k++)box('415264',k*.168,3.71,z,.087,.019,.72)
+  }
   for(let i=0;i<11;i++)box('d0e8f1',0,3.541,1.055+i*1.34,1.815,.023,.143)
   for(let j=0;j<2;j++)group(0,0,j*16,0,j*180,0,()=>{
    box('172745',0,2.327,.041,2.58,1.81,.36,.176)
@@ -304,10 +318,21 @@ for(let [name,livery,highlight] of [['ruby','ff3825','ff9855'],['aqua','03b9cb',
     }else{
      box('237197',s*1.494,2.298,z,.072,.935,1.084,.034)
      box('4596b9',s*1.536,2.504,z,.018,.477,1.024)
-     box('6ab5c8',s*1.55,2.381,z,.01,.759,.112,0,25)
+     box('91ceda',s*1.55,2.381,z,.01,.759,.112,0,25)
+     box('b4d5d9',s*1.548,2.666,z,.01,.065,.96)
+     box('162d45',s*1.549,1.871,z,.022,.073,1.01)
+     box('345469',s*1.543,2.31,z+.322,.018,.925,.043)
     }
    }
-   for(let z of [1,2,13,14])cyl(ink,s*1.154,.366,z,.361,.21,0,0,90)
+   for(let z of [1,2,13,14]){
+    cyl(ink,s*1.154,.366,z,.361,.21,0,0,90,1,16)
+    cyl('515d68',s*1.268,.366,z,.25,.038,0,0,90,1,16)
+    cyl('a8b6bb',s*1.294,.366,z,.102,.023,0,0,90,1,12)
+   }
+   for(let z of [3.2,8,12.8]){
+    box('647281',s*1.238,.43,z,.28,.48,1.3,.06)
+    for(let i=-2;i<=2;i++)box('283746',s*1.392,.43,z+i*.19,.045,.31,.068)
+   }
   }
  })
 }
@@ -339,17 +364,22 @@ for(let high of [true,false])model(high?'gate':'fence',()=>{
  }else striped(.322,.27)
 })
 model('coin',()=>{
- cyl('da630d',0,0,0,.358,.123,90,0,0,1,22)
+ cyl('be741d',0,0,0,.358,.123,90,0,0,1,36)
+ for(let i=0;i<24;i++){
+  let a=i*Math.PI/12
+  box('ffe092',Math.cos(a)*.35,Math.sin(a)*.35,0,.028,.042,.097,0,0,i*15)
+ }
  for(let s of sides){
-  cyl('ffb006',0,0,s*.067,.323,.019,90,0,0,1,22)
-  torus('ffdb30',0,0,s*.078,.319,.04)
+  cyl('ffc243',0,0,s*.067,.323,.019,90,0,0,1,36)
+  torus('ffdf65',0,0,s*.078,.319,.04);torus('c27b16',0,0,s*.09,.266,.012)
   bolt('!fff994',0,0,s*.083,.519)
  }
 })
 model('magnet',()=>{
- torus('!ff69ae',0,0,0,.58,.037);cyl(navy,0,0,0,.553,.13,90)
- for(let s of sides){box('ff2b76',s*.192,.06,-.1,.17,.53,.18,.057);box(white,s*.192,.23,-.11,.186,.18,.195,.024)}
- box('ff2871',0,-.212,-.11,.538,.208,.19,.086)
+ torus('!ffd86e',0,0,0,.58,.037);cyl(navy,0,0,0,.553,.13,90)
+ cyl('ed9b26',0,0,-.09,.4,.08,90,0,0,1,32)
+ torus('ffdb67',0,0,-.15,.33,.031)
+ bolt('!fff5a8',0,0,-.19,.61)
 })
 model('shield',()=>{
  torus('!3ffeff',0,0,0,.58,.037);cyl(navy,0,0,0,.55,.13,90)
@@ -358,7 +388,8 @@ model('shield',()=>{
 })
 model('spark',()=>poly('!fff893',[[0,1],[.219,.222],[.85,0],[.209,-.234],[0,-1],[-.179,-.215],[-.811,0],[-.185,.22]],0,.01))
 model('ring',()=>torus('!69fcfa',0,0,0,.99,.022))
-model('dust',()=>oval('!fff0c8',0,0,0,1,1,1))
+model('dust',()=>oval('!f4dcc1',0,0,0,1,1,1))
+model('goldParticle',()=>oval('!ffdc70',0,0,0,1,1,1,0,0,0,6))
 model('shadow',()=>cyl('373952',0,0,0,.5,.005,0,0,0,1,26))
 model('track',()=>{
  box('726c80',0,-.248,6,11.7,.253,12)
@@ -383,6 +414,47 @@ model('track',()=>{
  }
 })
 // Coastal metro line
+model('railDetail',()=>{
+ for(let l=-1;l<=1;l++){
+  let x=l*3.35
+  for(let j=0;j<12;j++){
+   for(let s of sides){
+    box('534438',x+s*.78,-.051,j+.25,.286,.052,.213)
+    cyl('a9aeb2',x+s*.78,.001,j+.328,.04,.037,0,0,0,1,6)
+   }
+  }
+  for(let j=0;j<50;j++){
+   let px=x+Math.sin(j*67.1+l*13)*1.215, z=(j*1.618+l+3)%12
+   if(Math.abs(Math.abs(px-x)-.754)<.13)continue
+   box(['80796e','a29a8d','4a535b','6e655b','c2ac93'][j%5],px,-.074,z,.09+j%4*.055,.034,.10+j%3*.04,0,0,j*77)
+  }
+ }
+ for(let k=0;k<12;k++)for(let s of sides){
+  box('80878b',s*5.78,.268,k+.5,1.02,.024,.025)
+  box('909393',s*5.77,.268,k+.5,.025,.024,.97)
+ }
+})
+model('sidewalk',()=>{
+ box('89949b',0,-.04,0,5.0,.22,9)
+ box('afb5b4',1.7,.10,0,1.53,.18,9)
+ box('353e48',-.76,.086,0,3.0,.025,9)
+ for(let k=-1;k<=1;k++)box('e3c9a1',-.78,.102,k*3,.073,.008,1.48)
+ for(let j=-4;j<=4;j++)box('8a989c',1.7,.197,j,.014,.01,.92)
+ for(let z of [-3.3,3.2]){
+  box('54585d',1.5,.35,z,.73,.36,1.12,.055)
+  box('c1bab0',1.5,.53,z,.87,.14,1.21,.05)
+  for(let i=0;i<5;i++)oval(['418d67','608c50','8fb65a'][i%3],1.5+.17*Math.sin(i*12),.72+.14*(i%2),z-.4+i*.2,.59,.56,.57,0,0,0,7)
+ }
+})
+model('avenue',()=>{
+ for(let s of sides){
+  box('a1a8a9',s*.09,.40,0,.18,.8,1.72,.025)
+ }
+ box('385264',0,.83,0,1.81,.16,.51,.06)
+ box('dde5e3',0,.84,-.09,1.81,.079,.06)
+ box('465660',0,.53,-.41,1.7,.11,.09)
+ box('c4b19a',0,.48,-.033,1.68,.09,.6,.035)
+})
 model('water',()=>{
  box('!38c6d7',0,-4,20,260,.02,215)
  for(let i=0;i<68;i++)box('!a3f3e5',Math.sin(i*144)*52,-3.974,(i*37)%75,1+i%6,.01,.22)
@@ -402,7 +474,8 @@ model('skyline',()=>{
 model('palm',()=>{
  pipe('96523d',[0,-2,0],[-.334,3.159,0],.338,.715)
  pipe('b77247',[-.334,3.135,0],[.1,5.5,0],.252,.62)
- for(let i=0;i<10;i++)group(.1,5.459,0,0,i*137,0,()=>{
+ for(let j=0;j<9;j++)cyl('bd9469',-.16+.025*j,.08+j*.51,0,.29-j*.009,.047,0,0,-3,1,10)
+ for(let i=0;i<13;i++)group(.1,5.459,0,0,i*137,0,()=>{
   const k=['128755','60bd37','24ab63','96d938'][i%4],h=i%2 ? .926 : .444
   pipe(k,[0,0,0],[.01,h,1.17],.126,3.2,5)
   pipe(k,[.01,h,1.17],[0,h*.65,2.134],.395,.72,5)
@@ -418,13 +491,25 @@ for(let id=0;id<5;id++)model('block'+id,()=>{
   box(accent,0,y-.29,0,7.241,.18,9.177)
  }
  box(cream,0,h+.6,0,4.411,1.119,6.7)
+ box('7d8a8c',0,h+1.2,0,4.6,.13,6.88,.03)
+ for(let j=0;j<3;j++)box('8c969c',-1.28+j*1.15,h+1.5,-1.46,.86,.49,.96,.045)
+ for(let j=0;j<Math.round((h-4)/3);j++)box('c2b7a3',3.517,3.87+j*3,0,.106,.12,9.03)
+ box('b1ada5',3.552,1.267,0,.095,2.87,.14)
+ box('b1ada5',3.552,1.267,1.41,.095,2.87,.14)
+ box('b1ada5',3.552,1.267,-1.41,.095,2.87,.14)
  for(let j=0;j<Math.round((h-4)/3);j++)for(let i=-1;i<2;i++){
   let y=5.2+j*3,z=i*2.654
   box(cream,3.513,y,z,.222,2.435,1.987)
   box('285780',3.635,y,z,.071,2.05,1.666)
   box('5098ba',3.68,y-.245,z,.024,1.459,1.592)
   box('a7c9dc',3.694,y,z,.029,2,.082)
+  box('dcd8ce',3.714,y+.04,z,.036,.067,1.66)
+  box('94c1c6',3.701,y+.69,z-.28,.011,.29,.73)
   box(white,3.768,y-1.123,z,.534,.198,2.135)
+  if(j%2===0){
+   box('3b5061',3.997,y-.86,z,.048,.44,1.94)
+   for(let t=-2;t<=2;t++)box('a9b9b6',4.026,y-.84,z+t*.396,.054,.49,.045)
+  }
   if(j%2===0)box('76b331',3.861,y-.88,z,.331,.318,1.814)
  }
  for(let i=-1;i<2;i++)box('28527d',3.511,1.234,2.845*i,.162,2.983,2.566)
