@@ -42,7 +42,7 @@ function scoreRun(entry) {
   if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id) ||
       ![metres, coins, difficulty].every(Number.isInteger) ||
       metres < 0 || metres > 10000000 || coins < 0 || coins > (metres + 10) * 6 ||
-      coins % 10 !== 0 || difficulty < 0 || difficulty > 2) return null
+      difficulty < 0 || difficulty > 2) return null
   return Math.floor(metres * (2 + difficulty) / 2) + coins
 }
 

@@ -59,7 +59,6 @@ class RunGame
         vertical = 0;
         slide = 0;
         phase = 0;
-        magnet = 0;
         guard = 0;
         grace = 0;
         timer = 0;
@@ -90,7 +89,7 @@ class RunGame
             this.totalCoins = this.port.Read("totalCoins", 0);
             this.claimed = this.port.Read("claimed", 0);
             this.farthest = this.port.Read("farthest", 0);
-            this.quality = Math.max(0, Math.min(3, this.port.Read("graphicsV2", this.port.Read("quality", 1) == 0 ? 0 : 2)));
+            this.quality = Math.max(0, Math.min(3, this.port.Read("graphicsV3", 3)));
             this.buttons = this.port.Read("buttons", 0);
             this.avatar = this.port.Read("avatar", 0);
             this.characters = this.port.Read("characters", 1);
@@ -99,7 +98,7 @@ class RunGame
             this.port.Save("wallet", this.wallet);
             this.outfit = this.port.Read("outfit", 0);
             this.unlocked = this.port.Read("skins", 1);
-            this.difficulty = this.port.Read("level", 1);
+            this.difficulty = Math.max(0, Math.min(2, this.port.Read("challengeV2", 2)));
             this.muted = this.port.Read("muted", 0);
             this.Home();
         }
@@ -156,16 +155,15 @@ class RunGame
             this.target = 0;
             this.score = 0;
             this.coins = 0;
-            this.nextRow = 42;
+            this.nextRow = this.difficulty == 2 ? 36 : (this.difficulty == 1 ? 40 : 44);
             this.row = 0;
             this.vertical = 0;
             this.guard = 0;
-            this.magnet = 0;
             this.grace = 0;
             this.deadTime = 0;
             this.requestJump = 0;
             this.record = false;
-            this.speed = 11 + this.difficulty * 3;
+            this.speed = this.difficulty == 2 ? 21 : (this.difficulty == 1 ? 16 : 12);
             for (let j = 0; j < 6; j++) this.Spawn(6, 0, 10 + j * 2.35, 1);
             if (this.muted == 0) this.port.Audio("music");
         }
@@ -189,10 +187,10 @@ class RunGame
             let bridge = layout == 3 || layout == 7;
             let leap = layout == 1 || layout == 8;
             let duck = layout == 2 || layout == 9;
-            let block = layout == 4 || layout == 6 ? 4 : 3;
+            let block = layout == 4 || layout == 6 || (this.difficulty == 2 && this.row >= 4 && layout % 3 == 0) ? 4 : 3;
             // Incoming trains advance at 1.34x world speed, reaching the wave on its beat.
             this.Spawn(block, other, z * (block == 4 ? 1.34 : 1), 0);
-            if (this.row == 0 || layout == 5 || (this.row > 3 && this.difficulty == 2 && layout < 4))
+            if (this.row == 0 || layout == 5 || (this.row > 3 && this.difficulty == 2 && layout < 7))
                 this.Spawn(3, third, z, 0);
             else if (this.row > 0 && (this.difficulty > 0 || this.row < 4))
                 this.Spawn(1 + this.Rand(2), third, z, 0);
@@ -205,11 +203,13 @@ class RunGame
                 let level = duck ? .61 : 1;
                 if (leap) level += Math.max(0, 1.98 - .055 * offset * offset);
                 if (bridge) level += 3.53 * this.Clamp(1 + offset / 6);
-                let pickup = (j == 2 && this.row % 4 == 3) ? (this.row % 8 == 3 ? 7 : 8) : 6;
+                let pickup = (j == 2 && this.row % 8 == 7) ? 8 : 6;
                 this.Spawn(pickup, open, z + offset, level);
             }
             this.row++;
-            this.nextRow += Math.max(31, this.speed * (2.25 - this.difficulty * .28)) + (bridge ? 9 : 0);
+            let interval = this.difficulty == 2 ? 1.43 : (this.difficulty == 1 ? 1.87 : 2.19);
+            let gap = this.difficulty == 2 ? 29 : (this.difficulty == 1 ? 31 : 32);
+            this.nextRow += Math.max(gap, this.speed * interval) + (bridge ? 9 : 0);
         }
 
         Clamp(number)
@@ -304,14 +304,16 @@ class RunGame
         Step(dt)
         {
             this.intro += dt;
-            this.speed = 11 + this.difficulty * 3 + Math.min(10 + this.difficulty, this.distance * .0065);
+            let startSpeed = this.difficulty == 2 ? 21 : (this.difficulty == 1 ? 16 : 12);
+            let speedGain = this.difficulty == 2 ? 16 : (this.difficulty == 1 ? 12 : 9);
+            let acceleration = this.difficulty == 2 ? .019 : (this.difficulty == 1 ? .011 : .007);
+            this.speed = startSpeed + Math.min(speedGain, this.distance * acceleration);
             let travel = dt * this.speed;
             this.distance += travel;
             this.nextRow -= travel;
             while (this.nextRow <= 115) this.Wave(this.nextRow);
             this.phase += dt * (11.2 + this.speed * .257);
             this.slide = Math.max(0, this.slide - dt);
-            this.magnet = Math.max(0, this.magnet - dt);
             this.guard = Math.max(0, this.guard - dt);
             this.grace = Math.max(0, this.grace - dt);
             this.runnerX += Math.max(-21 * dt, Math.min(21 * dt, this.target * 3.35 - this.runnerX));
@@ -353,13 +355,11 @@ class RunGame
                         this.bounce = .18;
                         if (it.kind == 6)
                         {
-                            let earnedCoins = this.magnet > 0 ? 20 : 10;
-                            this.coins += earnedCoins;
-                            this.wallet += earnedCoins;
+                            this.coins++;
+                            this.wallet++;
                             this.port.Save("wallet", this.wallet);
                             this.Cue("coin");
                         }
-                        if (it.kind == 7) { this.magnet = 12; this.Notice("magnet", 1.35); this.Cue("power"); }
                         if (it.kind == 8) { this.guard = 18; this.Notice("shield", 1.35); this.Cue("power"); }
                     }
                 }
@@ -394,7 +394,7 @@ class RunGame
             let camX = this.cameraX * (landscape ? .63 : .85);
             let zoom = landscape ? 1 : this.Clamp((1.12 - aspect) * 1.5);
             let startFov = landscape ? 44 : 62 + 10 * this.Clamp((aspect - .48) * 6);
-            let runFov = (landscape ? 51 : 55 + 14 * zoom) + (this.speed - 11) * .33;
+            let runFov = (landscape ? 51 : 55 + 14 * zoom) + Math.min(7, (this.speed - 11) * .33);
             let shake = this.flash * Math.sin(this.timer * 53);
             this.port.Camera(camX + shake, this.Mix(1.32, 4.02 + this.cameraLift + .025 * Math.sin(this.phase * 2), pan), this.Mix(-4.68, landscape ? -6.55 : -7.32, pan),
                         angle * (1 - pan), this.Mix(1.1, 13.25, pan), this.Mix(startFov, runFov, pan));
@@ -457,7 +457,7 @@ class RunGame
                     if (it.kind >= 6 && it.z > -2 && it.z < 65)
                     {
                         let spin = this.timer * 4.34 + it.z * .15;
-                        this.Draw(it.kind == 6 ? "coin" : (it.kind == 7 ? "magnet" : "shield"), x, y + .087 * Math.sin(spin), it.z, it.kind == 6 ? spin * 57.2958 : Math.sin(spin) * 19);
+                        this.Draw(it.kind == 6 ? "coin" : "shield", x, y + .087 * Math.sin(spin), it.z, it.kind == 6 ? spin * 57.2958 : Math.sin(spin) * 19);
                         let glint = Math.max(0, Math.cos(spin * 1.6));
                         if (glint > .12 && it.z < 32) this.Draw("spark", x + .22, y + .24, it.z - .18, 0, glint * .159);
                     }
@@ -606,7 +606,7 @@ class RunGame
                 if (this.Button("level" + this.difficulty, menuX, by - 77, 224, 47))
                 {
                     this.difficulty = (this.difficulty + (this.clickX < menuX ? 2 : 1)) % 3;
-                    this.port.Save("level", this.difficulty);
+                    this.port.Save("challengeV2", this.difficulty);
                     this.Cue("coin");
                 }
                 let pulse = 1 + .017 * Math.sin(this.timer * 4);
@@ -684,7 +684,6 @@ class RunGame
                     if (this.Button("down", this.width - 119, this.height - 53, 63, 63)) this.Command("down");
                     if (this.Button("up", this.width - 44, this.height - 53, 63, 63)) this.Command("up");
                 }
-                if (this.magnet > 0) this.Picture("fill", 21 + this.magnet * 7.5, 93, this.magnet * 15, 8);
                 if (this.guard > 0) this.Picture("fill", 21 + this.guard * 6, 109, this.guard * 12, 8);
                 if (this.hint > 0) this.Picture(this.message, mid, this.height - (this.buttons == 0 ? 79 : 119), 247, 36);
                 else if (this.distance < 169)
@@ -773,7 +772,7 @@ class RunGame
                 if (this.Button("detail" + this.quality, mid, cy - 24, 291, 54))
                 {
                     this.quality = (this.quality + 1) % 4;
-                    this.port.Save("graphicsV2", this.quality);
+                    this.port.Save("graphicsV3", this.quality);
                 }
                 if (this.Button("touch" + this.buttons, mid, cy + 39, 291, 54))
                 {
@@ -981,15 +980,25 @@ const eye=uniform('eye'),origin=uniform('origin'),lens=uniform('lens'),object=un
 const position=gl.getAttribLocation(program,'pos'),color=gl.getAttribLocation(program,'tint')
 gl.enableVertexAttribArray(position);gl.enableVertexAttribArray(color)
 gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
+let viewMatrix,viewX=0,viewY=0,viewZ=0,tanVertical=1,tanHorizontal=1
 renderer={
  Camera(x,y,z,yaw,pitch,fov){
-  gl.uniformMatrix3fv(eye,false,rotation(pitch,yaw,0,1,1,1,true))
+  viewMatrix=rotation(pitch,yaw,0,1,1,1,true);viewX=x;viewY=y;viewZ=z
+  tanVertical=Math.tan(fov*deg*.5);tanHorizontal=tanVertical*aspect
+  gl.uniformMatrix3fv(eye,false,viewMatrix)
   gl.uniform3f(origin,x,y,z)
   const scale=1/Math.tan(fov*deg*.5)
   gl.uniform2f(lens,scale/aspect,scale)
  },
  Model(id,x,y,z,p,r,t,a,b,c){
   const m=models[id]
+  // Conservative bounding-sphere culling removes offscreen geometry, never gameplay objects.
+  if(id!=='sky'){
+   const tx=x-viewX,ty=y-viewY,tz=z-viewZ,B=viewMatrix
+   const dx=tx*B[0]+ty*B[3]+tz*B[6],dy=tx*B[1]+ty*B[4]+tz*B[7],dz=tx*B[2]+ty*B[5]+tz*B[8]
+   const rad=m.radius*Math.max(Math.abs(a),Math.abs(b),Math.abs(c))
+   if(dz+rad<.11 || Math.abs(dx)>rad+(dz+rad)*tanHorizontal || Math.abs(dy)>rad+(dz+rad)*tanVertical)return
+  }
   gl.uniformMatrix3fv(object,false,rotation(p,r,t,a,b,c));gl.uniform3f(center,x,y,z);gl.uniform1i(sky,id==='sky'?1:0);gl.uniform1f(detail,game.quality)
   gl.uniform1f(surface,id==='shadow'?3:(id==='track'||id==='railDetail'||id==='sidewalk'?1:(id.startsWith('block')||id==='ruby'||id==='aqua'||id==='express'?2:0)))
   if(id==='shadow'){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
@@ -1013,7 +1022,11 @@ let count=read()
 for(let i=0;i<count;i++){
  const len=read(),name=new TextDecoder().decode(buffer.subarray(off,off+len));off+=len
  const nv=read(),ni=read()
- if(gl)models[name]={v:upload(gl.ARRAY_BUFFER,nv*16),e:upload(gl.ELEMENT_ARRAY_BUFFER,ni*2),ni}
+ if(gl){
+  let radius=0
+  for(let j=0;j<nv;j++){let q=off+j*16;radius=Math.max(radius,Math.hypot(dv.getFloat32(q,true),dv.getFloat32(q+4,true),dv.getFloat32(q+8,true)))}
+  models[name]={v:upload(gl.ARRAY_BUFFER,nv*16),e:upload(gl.ELEMENT_ARRAY_BUFFER,ni*2),ni,radius}
+ }
  else{
    const rgb=buffer.slice(off,off+nv*16);off+=nv*16
    const v=new Float32Array(rgb.buffer),e=new Uint16Array(buffer.slice(off,off+ni*2).buffer);off+=ni*2
@@ -1097,14 +1110,31 @@ const port={
 }
 function unlock(){try{sound??=new AudioContext();if(sound.state==='suspended')sound.resume()}catch{}}
 game.Init(port,Date.now()%65535);syncRuns()
-function size(){
+let visualScale=1,frameMs=16.7,adaptAt=0,stable=0,sceneSized=false
+function sizeScene(){
  const dpr=Math.min(devicePixelRatio,[.85,1,1.5,2][game.quality],1920/innerWidth,2048/innerHeight)
- ui.width=Math.round(innerWidth*dpr);ui.height=Math.round(innerHeight*dpr)
- const factor=gl?1:Math.min(1,Math.sqrt([130000,240000,360000,455000][game.quality]/(ui.width*ui.height)))
- canvas.width=Math.max(1,Math.round(ui.width*factor));canvas.height=Math.max(1,Math.round(ui.height*factor))
- renderer.resize(canvas.width,canvas.height)
- aspect=canvas.width/canvas.height;game.Resize(aspect)
+ const w=Math.max(1,Math.round(innerWidth*dpr)),h=Math.max(1,Math.round(innerHeight*dpr))
+ const factor=(gl?1:Math.min(1,Math.sqrt([130000,220000,330000,455000][game.quality]/(w*h))))*visualScale
+ const sw=Math.max(1,Math.round(w*factor)),sh=Math.max(1,Math.round(h*factor))
+ if(!sceneSized||canvas.width!==sw||canvas.height!==sh){canvas.width=sw;canvas.height=sh;renderer.resize(sw,sh);sceneSized=true}
+ aspect=innerWidth/innerHeight
+}
+function size(){
+ const dpr=Math.min(devicePixelRatio,2,1920/innerWidth,2048/innerHeight)
+ ui.width=Math.max(1,Math.round(innerWidth*dpr));ui.height=Math.max(1,Math.round(innerHeight*dpr))
+ sizeScene();game.Resize(aspect)
  const scale=ui.width/game.width;ctx.setTransform(scale,0,0,scale,0,0)
+}
+function adapt(now,millis){
+ if(millis<=0||document.hidden)return
+ frameMs=frameMs*.94+Math.min(150,millis)*.06
+ if(now-adaptAt<1500)return
+ adaptAt=now
+ const old=visualScale
+ if(frameMs>20){visualScale=Math.max(gl ? .57 : .53,visualScale*.86);stable=0}
+ else if(frameMs<17.3){stable++;if(stable>=3){visualScale=Math.min(1,visualScale+.08);stable=0}}
+ else stable=0
+ if(Math.abs(old-visualScale)>.01)sizeScene()
 }
 addEventListener('resize',size);size()
 let finger
@@ -1124,8 +1154,9 @@ addEventListener('keydown',e=>{
 addEventListener('blur',()=>{game.Pause();finger=null})
 let last,quality=game.quality
 function render(now){
- if(quality!==game.quality){quality=game.quality;size()}
+ if(quality!==game.quality){quality=game.quality;visualScale=1;frameMs=16.7;stable=0;size()}
  const dt=last?(now-last)*.001:0;last=now
+ adapt(now,dt*1000)
  game.Tick(dt);if(gl)gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);game.Scene(aspect);renderer.finish()
  ctx.clearRect(0,0,game.width,game.height);game.Hud();requestAnimationFrame(render)
 }

@@ -48,7 +48,7 @@ def score_run(entry):
     m, c, d = entry['metres'], entry['coins'], entry['difficulty']
     if any(type(k) is not int for k in (m, c, d)):
         raise ValueError()
-    if not 0 <= m <= 10000000 or not 0 <= c <= (m+10)*6 or c%10 or d not in (0,1,2):
+    if not 0 <= m <= 10000000 or not 0 <= c <= (m+10)*6 or d not in (0,1,2):
         raise ValueError()
     return m*(2+d)//2 + c
 

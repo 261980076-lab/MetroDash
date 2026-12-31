@@ -14,7 +14,7 @@ Open [START_HERE.txt](START_HERE.txt) for Roman Urdu instructions. The original 
 
 The six runners are Mango, Nova, Pip, Bolt, Nori and Orbit. Four outfit palettes work on all runners. Each new profile receives 500 coins once. The Unity migration imports the original v1 wallet, best distance, missions, settings and owned outfit mask, adds the welcome grant once, and leaves the v1 record untouched. The browser uses localStorage. Unity uses PlayerPrefs. Private browsing or clearing site data may erase local progress.
 
-The first four encounters introduce dodging, jumping, sliding and ramp access. Follow the coins. Speed and obstacle spacing depend on the selected difficulty and distance. A magnet lasts 12 seconds and a shield absorbs one hit for up to 18 seconds. Each pickup adds 10 coins. The server and both clients compute the score by multiplying whole metres by 1, 1.5 or 2, rounding down, then adding collected coins.
+The first four encounters introduce dodging, jumping, sliding and ramp access. Follow the coins. Speed and obstacle spacing depend on the selected difficulty and distance. A shield absorbs one hit for up to 18 seconds. Each golden coin adds exactly one coin. The server and both clients compute the score by multiplying whole metres by 1, 1.5 or 2, rounding down, then adding collected coins.
 
 ## How to run
 
@@ -56,4 +56,8 @@ The three player endpoints take the X-Metro-Guest header with 32 random bytes en
 
 ## Cinematic graphics update
 
-Four graphics presets (Low, Medium, High, Ultra). High/Ultra add track detailing and extra scenery; Low reduces scene density and resolution. Previous graphics preferences migrate to the nearest corresponding preset without resetting coins, outfits or characters. WebGL and the CPU fallback share the same meshes and controls. The 60 FPS target is device-dependent. Coins must be physically collected; the former magnet pickup is now a temporary 2× coin boost for collected coins, not automatic attraction.
+Four graphics presets (Low, Medium, High, Ultra). High/Ultra add track detailing and extra scenery; Low reduces scene density and resolution. Ultra is the default for this release; later explicit graphics choices are remembered without resetting coins, outfits or characters. The web renderer continuously adjusts scene resolution based on frame time, and skips geometry outside the camera. WebGL and the CPU fallback share the same meshes and controls. The 60 FPS target is device-dependent. Coins must be physically collected and count exactly once. There is no magnet or multiplier. Existing saved wallets and unlocks are unchanged.
+
+## Challenge update
+
+Hard is the default for new and returning players on this release. Easy and Normal remain selectable, and the new selection is remembered. Hard starts at 21 m/s and accelerates to 37 m/s, with more oncoming trains and a tighter sequence of obstacles. Wallet and character unlock data are unchanged.

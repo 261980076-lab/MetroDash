@@ -43,7 +43,7 @@ test('malformed runs, invalid guests and wrong methods rejected', async () => {
   const call = game()
   assert.equal((await call('profile', ''))[0], 401)
   assert.equal((await call('runs'))[0], 405)
-  for (const invalid of [{ coins: -20 }, { score: 80 }, { coins: 17 }, { difficulty: 3 },
+  for (const invalid of [{ coins: -20 }, { score: 80 }, { coins: 17.5 }, { difficulty: 3 },
     { metres: 4.5 }, { metres: false }, { id: '1' }, { coins: 99990 }]) {
     assert.equal((await call('runs', '1', { ...entry, ...invalid }))[0], 400)
   }
@@ -71,4 +71,13 @@ test('recent history capped at twenty, retries beyond history still recognized',
   assert.equal(stats.recent.length, 20)
   assert.equal(stats.recent[0].id, undefined)
   assert.equal(stats.receipts, undefined)
+})
+
+test('individual coins score exactly once, with older run units still accepted', async () => {
+  const call = game()
+  assert.deepEqual(await call('runs', '1', { ...entry, coins: 1 }), [201, { saved: true, score: 602 }])
+  assert.deepEqual(await call('runs', '1', { ...entry, coins: 1 }), [200, { saved: false, score: 602 }])
+  assert.equal((await call('profile'))[1].collected, 1)
+  assert.equal((await call('runs', '1', { ...entry, id: 'd'.repeat(32), coins: 100 }))[0], 201)
+  assert.equal((await call('profile'))[1].collected, 101)
 })

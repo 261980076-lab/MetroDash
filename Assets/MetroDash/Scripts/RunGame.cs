@@ -38,7 +38,7 @@ namespace MetroDash
         public int characters, tab, runs, totalCoins, claimed, farthest, quality, buttons, avatar, previewAvatar, returnMode;
         public bool committed = true;
         public int mode, difficulty, best, wallet, outfit, selection, unlocked, target, score, coins, row, seed, muted;
-        public double distance, speed, runnerX, foot, vertical, slide, phase, magnet, guard, grace, timer, intro, hint, flash;
+        public double distance, speed, runnerX, foot, vertical, slide, phase, guard, grace, timer, intro, hint, flash;
         public double width, height, nextRow, bounce, deadTime, clickX, clickY, cameraLift, requestJump, cameraX;
         public bool record, tapping, wide;
         public string message = "";
@@ -52,7 +52,7 @@ namespace MetroDash
             totalCoins = port.Read("totalCoins", 0);
             claimed = port.Read("claimed", 0);
             farthest = port.Read("farthest", 0);
-            quality = Math.Max(0, Math.Min(3, port.Read("graphicsV2", port.Read("quality", 1) == 0 ? 0 : 2)));
+            quality = Math.Max(0, Math.Min(3, port.Read("graphicsV3", 3)));
             buttons = port.Read("buttons", 0);
             avatar = port.Read("avatar", 0);
             characters = port.Read("characters", 1);
@@ -61,7 +61,7 @@ namespace MetroDash
             port.Save("wallet", wallet);
             outfit = port.Read("outfit", 0);
             unlocked = port.Read("skins", 1);
-            difficulty = port.Read("level", 1);
+            difficulty = Math.Max(0, Math.Min(2, port.Read("challengeV2", 2)));
             muted = port.Read("muted", 0);
             Home();
         }
@@ -118,16 +118,15 @@ namespace MetroDash
             target = 0;
             score = 0;
             coins = 0;
-            nextRow = 42;
+            nextRow = difficulty == 2 ? 36 : (difficulty == 1 ? 40 : 44);
             row = 0;
             vertical = 0;
             guard = 0;
-            magnet = 0;
             grace = 0;
             deadTime = 0;
             requestJump = 0;
             record = false;
-            speed = 11 + difficulty * 3;
+            speed = difficulty == 2 ? 21 : (difficulty == 1 ? 16 : 12);
             for (int j = 0; j < 6; j++) Spawn(6, 0, 10 + j * 2.35, 1);
             if (muted == 0) port.Audio("music");
         }
@@ -151,10 +150,10 @@ namespace MetroDash
             bool bridge = layout == 3 || layout == 7;
             bool leap = layout == 1 || layout == 8;
             bool duck = layout == 2 || layout == 9;
-            int block = layout == 4 || layout == 6 ? 4 : 3;
+            int block = layout == 4 || layout == 6 || (difficulty == 2 && row >= 4 && layout % 3 == 0) ? 4 : 3;
             // Incoming trains advance at 1.34x world speed, reaching the wave on its beat.
             Spawn(block, other, z * (block == 4 ? 1.34 : 1), 0);
-            if (row == 0 || layout == 5 || (row > 3 && difficulty == 2 && layout < 4))
+            if (row == 0 || layout == 5 || (row > 3 && difficulty == 2 && layout < 7))
                 Spawn(3, third, z, 0);
             else if (row > 0 && (difficulty > 0 || row < 4))
                 Spawn(1 + Rand(2), third, z, 0);
@@ -167,11 +166,13 @@ namespace MetroDash
                 double level = duck ? .61 : 1;
                 if (leap) level += Math.Max(0, 1.98 - .055 * offset * offset);
                 if (bridge) level += 3.53 * Clamp(1 + offset / 6);
-                int pickup = (j == 2 && row % 4 == 3) ? (row % 8 == 3 ? 7 : 8) : 6;
+                int pickup = (j == 2 && row % 8 == 7) ? 8 : 6;
                 Spawn(pickup, open, z + offset, level);
             }
             row++;
-            nextRow += Math.Max(31, speed * (2.25 - difficulty * .28)) + (bridge ? 9 : 0);
+            double interval = difficulty == 2 ? 1.43 : (difficulty == 1 ? 1.87 : 2.19);
+            double gap = difficulty == 2 ? 29 : (difficulty == 1 ? 31 : 32);
+            nextRow += Math.Max(gap, speed * interval) + (bridge ? 9 : 0);
         }
 
         public double Clamp(double number)
@@ -266,14 +267,16 @@ namespace MetroDash
         public void Step(double dt)
         {
             intro += dt;
-            speed = 11 + difficulty * 3 + Math.Min(10 + difficulty, distance * .0065);
+            double startSpeed = difficulty == 2 ? 21 : (difficulty == 1 ? 16 : 12);
+            double speedGain = difficulty == 2 ? 16 : (difficulty == 1 ? 12 : 9);
+            double acceleration = difficulty == 2 ? .019 : (difficulty == 1 ? .011 : .007);
+            speed = startSpeed + Math.Min(speedGain, distance * acceleration);
             double travel = dt * speed;
             distance += travel;
             nextRow -= travel;
             while (nextRow <= 115) Wave(nextRow);
             phase += dt * (11.2 + speed * .257);
             slide = Math.Max(0, slide - dt);
-            magnet = Math.Max(0, magnet - dt);
             guard = Math.Max(0, guard - dt);
             grace = Math.Max(0, grace - dt);
             runnerX += Math.Max(-21 * dt, Math.Min(21 * dt, target * 3.35 - runnerX));
@@ -315,13 +318,11 @@ namespace MetroDash
                         bounce = .18;
                         if (it.kind == 6)
                         {
-                            int earnedCoins = magnet > 0 ? 20 : 10;
-                            coins += earnedCoins;
-                            wallet += earnedCoins;
+                            coins++;
+                            wallet++;
                             port.Save("wallet", wallet);
                             Cue("coin");
                         }
-                        if (it.kind == 7) { magnet = 12; Notice("magnet", 1.35); Cue("power"); }
                         if (it.kind == 8) { guard = 18; Notice("shield", 1.35); Cue("power"); }
                     }
                 }
@@ -356,7 +357,7 @@ namespace MetroDash
             double camX = cameraX * (landscape ? .63 : .85);
             double zoom = landscape ? 1 : Clamp((1.12 - aspect) * 1.5);
             double startFov = landscape ? 44 : 62 + 10 * Clamp((aspect - .48) * 6);
-            double runFov = (landscape ? 51 : 55 + 14 * zoom) + (speed - 11) * .33;
+            double runFov = (landscape ? 51 : 55 + 14 * zoom) + Math.Min(7, (speed - 11) * .33);
             double shake = flash * Math.Sin(timer * 53);
             port.Camera(camX + shake, Mix(1.32, 4.02 + cameraLift + .025 * Math.Sin(phase * 2), pan), Mix(-4.68, landscape ? -6.55 : -7.32, pan),
                         angle * (1 - pan), Mix(1.1, 13.25, pan), Mix(startFov, runFov, pan));
@@ -419,7 +420,7 @@ namespace MetroDash
                     if (it.kind >= 6 && it.z > -2 && it.z < 65)
                     {
                         double spin = timer * 4.34 + it.z * .15;
-                        Draw(it.kind == 6 ? "coin" : (it.kind == 7 ? "magnet" : "shield"), x, y + .087 * Math.Sin(spin), it.z, it.kind == 6 ? spin * 57.2958 : Math.Sin(spin) * 19);
+                        Draw(it.kind == 6 ? "coin" : "shield", x, y + .087 * Math.Sin(spin), it.z, it.kind == 6 ? spin * 57.2958 : Math.Sin(spin) * 19);
                         double glint = Math.Max(0, Math.Cos(spin * 1.6));
                         if (glint > .12 && it.z < 32) Draw("spark", x + .22, y + .24, it.z - .18, 0, glint * .159);
                     }
@@ -568,7 +569,7 @@ namespace MetroDash
                 if (Button("level" + difficulty, menuX, by - 77, 224, 47))
                 {
                     difficulty = (difficulty + (clickX < menuX ? 2 : 1)) % 3;
-                    port.Save("level", difficulty);
+                    port.Save("challengeV2", difficulty);
                     Cue("coin");
                 }
                 double pulse = 1 + .017 * Math.Sin(timer * 4);
@@ -646,7 +647,6 @@ namespace MetroDash
                     if (Button("down", width - 119, height - 53, 63, 63)) Command("down");
                     if (Button("up", width - 44, height - 53, 63, 63)) Command("up");
                 }
-                if (magnet > 0) Picture("fill", 21 + magnet * 7.5, 93, magnet * 15, 8);
                 if (guard > 0) Picture("fill", 21 + guard * 6, 109, guard * 12, 8);
                 if (hint > 0) Picture(message, mid, height - (buttons == 0 ? 79 : 119), 247, 36);
                 else if (distance < 169)
@@ -735,7 +735,7 @@ namespace MetroDash
                 if (Button("detail" + quality, mid, cy - 24, 291, 54))
                 {
                     quality = (quality + 1) % 4;
-                    port.Save("graphicsV2", quality);
+                    port.Save("graphicsV3", quality);
                 }
                 if (Button("touch" + buttons, mid, cy + 39, 291, 54))
                 {

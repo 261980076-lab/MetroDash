@@ -50,11 +50,11 @@ class GameTests : IPlatform
             }
             g.Tick(1.0/frames);
             if(g.foot>3.5)sawRamp=true;
-            if(g.magnet>0)power=true;
+            if(g.guard>0)power=true;
             Check(g.items.Count<110,"bounded active objects");
             if(g.mode!=1)
             {
-                Console.WriteLine("Lane "+g.target+" x "+g.runnerX+" y "+g.foot+" magnet "+g.magnet);
+                Console.WriteLine("Lane "+g.target+" x "+g.runnerX+" y "+g.foot+" guard "+g.guard);
                 foreach(Item p in g.items) if(p.z<31) Console.WriteLine("Kind "+p.kind+" lane "+p.lane+" z "+p.z+" y "+p.y);
             }
             if(g.mode!=1)
@@ -86,8 +86,8 @@ class GameTests : IPlatform
         }
         g.Home();g.StartRun();
         for(int j=0;j<42;j++)g.Tick(.1);
-        Check(g.mode==3 && g.coins==60 && port.posted==1,"crash and collect");
-        g.Command("play");Check(g.mode==1 && g.distance==0 && g.wallet==60,"retry");
+        Check(g.mode==3 && g.coins==6 && port.posted==1,"crash and collect");
+        g.Command("play");Check(g.mode==1 && g.distance==0 && g.wallet==6,"retry");
         g.guard=18;
         for(int j=0;j<43;j++)g.Tick(.1);
         Check(g.mode==1&&g.guard==0,"shield");

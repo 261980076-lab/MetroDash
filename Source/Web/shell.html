@@ -78,15 +78,25 @@ const eye=uniform('eye'),origin=uniform('origin'),lens=uniform('lens'),object=un
 const position=gl.getAttribLocation(program,'pos'),color=gl.getAttribLocation(program,'tint')
 gl.enableVertexAttribArray(position);gl.enableVertexAttribArray(color)
 gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
+let viewMatrix,viewX=0,viewY=0,viewZ=0,tanVertical=1,tanHorizontal=1
 renderer={
  Camera(x,y,z,yaw,pitch,fov){
-  gl.uniformMatrix3fv(eye,false,rotation(pitch,yaw,0,1,1,1,true))
+  viewMatrix=rotation(pitch,yaw,0,1,1,1,true);viewX=x;viewY=y;viewZ=z
+  tanVertical=Math.tan(fov*deg*.5);tanHorizontal=tanVertical*aspect
+  gl.uniformMatrix3fv(eye,false,viewMatrix)
   gl.uniform3f(origin,x,y,z)
   const scale=1/Math.tan(fov*deg*.5)
   gl.uniform2f(lens,scale/aspect,scale)
  },
  Model(id,x,y,z,p,r,t,a,b,c){
   const m=models[id]
+  // Conservative bounding-sphere culling removes offscreen geometry, never gameplay objects.
+  if(id!=='sky'){
+   const tx=x-viewX,ty=y-viewY,tz=z-viewZ,B=viewMatrix
+   const dx=tx*B[0]+ty*B[3]+tz*B[6],dy=tx*B[1]+ty*B[4]+tz*B[7],dz=tx*B[2]+ty*B[5]+tz*B[8]
+   const rad=m.radius*Math.max(Math.abs(a),Math.abs(b),Math.abs(c))
+   if(dz+rad<.11 || Math.abs(dx)>rad+(dz+rad)*tanHorizontal || Math.abs(dy)>rad+(dz+rad)*tanVertical)return
+  }
   gl.uniformMatrix3fv(object,false,rotation(p,r,t,a,b,c));gl.uniform3f(center,x,y,z);gl.uniform1i(sky,id==='sky'?1:0);gl.uniform1f(detail,game.quality)
   gl.uniform1f(surface,id==='shadow'?3:(id==='track'||id==='railDetail'||id==='sidewalk'?1:(id.startsWith('block')||id==='ruby'||id==='aqua'||id==='express'?2:0)))
   if(id==='shadow'){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
@@ -110,7 +120,11 @@ let count=read()
 for(let i=0;i<count;i++){
  const len=read(),name=new TextDecoder().decode(buffer.subarray(off,off+len));off+=len
  const nv=read(),ni=read()
- if(gl)models[name]={v:upload(gl.ARRAY_BUFFER,nv*16),e:upload(gl.ELEMENT_ARRAY_BUFFER,ni*2),ni}
+ if(gl){
+  let radius=0
+  for(let j=0;j<nv;j++){let q=off+j*16;radius=Math.max(radius,Math.hypot(dv.getFloat32(q,true),dv.getFloat32(q+4,true),dv.getFloat32(q+8,true)))}
+  models[name]={v:upload(gl.ARRAY_BUFFER,nv*16),e:upload(gl.ELEMENT_ARRAY_BUFFER,ni*2),ni,radius}
+ }
  else{
    const rgb=buffer.slice(off,off+nv*16);off+=nv*16
    const v=new Float32Array(rgb.buffer),e=new Uint16Array(buffer.slice(off,off+ni*2).buffer);off+=ni*2
@@ -194,14 +208,31 @@ const port={
 }
 function unlock(){try{sound??=new AudioContext();if(sound.state==='suspended')sound.resume()}catch{}}
 game.Init(port,Date.now()%65535);syncRuns()
-function size(){
+let visualScale=1,frameMs=16.7,adaptAt=0,stable=0,sceneSized=false
+function sizeScene(){
  const dpr=Math.min(devicePixelRatio,[.85,1,1.5,2][game.quality],1920/innerWidth,2048/innerHeight)
- ui.width=Math.round(innerWidth*dpr);ui.height=Math.round(innerHeight*dpr)
- const factor=gl?1:Math.min(1,Math.sqrt([130000,240000,360000,455000][game.quality]/(ui.width*ui.height)))
- canvas.width=Math.max(1,Math.round(ui.width*factor));canvas.height=Math.max(1,Math.round(ui.height*factor))
- renderer.resize(canvas.width,canvas.height)
- aspect=canvas.width/canvas.height;game.Resize(aspect)
+ const w=Math.max(1,Math.round(innerWidth*dpr)),h=Math.max(1,Math.round(innerHeight*dpr))
+ const factor=(gl?1:Math.min(1,Math.sqrt([130000,220000,330000,455000][game.quality]/(w*h))))*visualScale
+ const sw=Math.max(1,Math.round(w*factor)),sh=Math.max(1,Math.round(h*factor))
+ if(!sceneSized||canvas.width!==sw||canvas.height!==sh){canvas.width=sw;canvas.height=sh;renderer.resize(sw,sh);sceneSized=true}
+ aspect=innerWidth/innerHeight
+}
+function size(){
+ const dpr=Math.min(devicePixelRatio,2,1920/innerWidth,2048/innerHeight)
+ ui.width=Math.max(1,Math.round(innerWidth*dpr));ui.height=Math.max(1,Math.round(innerHeight*dpr))
+ sizeScene();game.Resize(aspect)
  const scale=ui.width/game.width;ctx.setTransform(scale,0,0,scale,0,0)
+}
+function adapt(now,millis){
+ if(millis<=0||document.hidden)return
+ frameMs=frameMs*.94+Math.min(150,millis)*.06
+ if(now-adaptAt<1500)return
+ adaptAt=now
+ const old=visualScale
+ if(frameMs>20){visualScale=Math.max(gl ? .57 : .53,visualScale*.86);stable=0}
+ else if(frameMs<17.3){stable++;if(stable>=3){visualScale=Math.min(1,visualScale+.08);stable=0}}
+ else stable=0
+ if(Math.abs(old-visualScale)>.01)sizeScene()
 }
 addEventListener('resize',size);size()
 let finger
@@ -221,8 +252,9 @@ addEventListener('keydown',e=>{
 addEventListener('blur',()=>{game.Pause();finger=null})
 let last,quality=game.quality
 function render(now){
- if(quality!==game.quality){quality=game.quality;size()}
+ if(quality!==game.quality){quality=game.quality;visualScale=1;frameMs=16.7;stable=0;size()}
  const dt=last?(now-last)*.001:0;last=now
+ adapt(now,dt*1000)
  game.Tick(dt);if(gl)gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);game.Scene(aspect);renderer.finish()
  ctx.clearRect(0,0,game.width,game.height);game.Hud();requestAnimationFrame(render)
 }
