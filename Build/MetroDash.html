@@ -2,7 +2,7 @@
 <title>Metro Dash</title><style>
 body,canvas{margin:0;position:fixed;inset:0;width:100%;height:100%;touch-action:none;user-select:none;overscroll-behavior:none;overflow:hidden}
 body{background:linear-gradient(#16b3ff,#b6ecff);font:700 24px system-ui;color:#142049;display:grid;place-items:center}
-#ui{cursor:pointer}
+#ui{cursor:pointer}#scene{filter:saturate(1.09) contrast(1.045)}
 </style></head><body>
 <span id="status">Loading Metro Dash…</span>
 <canvas id="scene"></canvas><canvas id="ui" aria-label="Metro Dash. Enter to play, arrow keys to move, jump or slide, P to pause."></canvas>
@@ -163,8 +163,8 @@ class RunGame
             this.deadTime = 0;
             this.requestJump = 0;
             this.record = false;
-            this.speed = this.difficulty == 2 ? 21 : (this.difficulty == 1 ? 16 : 12);
-            for (let j = 0; j < 6; j++) this.Spawn(6, 0, 10 + j * 2.35, 1);
+            this.speed = this.difficulty == 2 ? 23 : (this.difficulty == 1 ? 16 : 12);
+            for (let j = 0; j < 6; j++) this.Spawn(6, 1, 10 + j * 2.35, 1);
             if (this.muted == 0) this.port.Audio("music");
         }
 
@@ -190,7 +190,7 @@ class RunGame
             let block = layout == 4 || layout == 6 || (this.difficulty == 2 && this.row >= 4 && layout % 3 == 0) ? 4 : 3;
             // Incoming trains advance at 1.34x world speed, reaching the wave on its beat.
             this.Spawn(block, other, z * (block == 4 ? 1.34 : 1), 0);
-            if (this.row == 0 || layout == 5 || (this.row > 3 && this.difficulty == 2 && layout < 7))
+            if (this.row == 0 || layout == 5 || (this.row > 3 && this.difficulty == 2 && layout < 9))
                 this.Spawn(3, third, z, 0);
             else if (this.row > 0 && (this.difficulty > 0 || this.row < 4))
                 this.Spawn(1 + this.Rand(2), third, z, 0);
@@ -203,11 +203,11 @@ class RunGame
                 let level = duck ? .61 : 1;
                 if (leap) level += Math.max(0, 1.98 - .055 * offset * offset);
                 if (bridge) level += 3.53 * this.Clamp(1 + offset / 6);
-                let pickup = (j == 2 && this.row % 8 == 7) ? 8 : 6;
+                let pickup = (j == 2 && this.row % 32 == 31) ? 8 : 6;
                 this.Spawn(pickup, open, z + offset, level);
             }
             this.row++;
-            let interval = this.difficulty == 2 ? 1.43 : (this.difficulty == 1 ? 1.87 : 2.19);
+            let interval = this.difficulty == 2 ? 1.25 : (this.difficulty == 1 ? 1.87 : 2.19);
             let gap = this.difficulty == 2 ? 29 : (this.difficulty == 1 ? 31 : 32);
             this.nextRow += Math.max(gap, this.speed * interval) + (bridge ? 9 : 0);
         }
@@ -270,7 +270,7 @@ class RunGame
             if (this.guard > 0)
             {
                 this.guard = 0;
-                this.grace = 1.72;
+                this.grace = .55;
                 this.flash = .22;
                 this.Notice("saved", 1);
                 this.Cue("power");
@@ -304,9 +304,9 @@ class RunGame
         Step(dt)
         {
             this.intro += dt;
-            let startSpeed = this.difficulty == 2 ? 21 : (this.difficulty == 1 ? 16 : 12);
-            let speedGain = this.difficulty == 2 ? 16 : (this.difficulty == 1 ? 12 : 9);
-            let acceleration = this.difficulty == 2 ? .019 : (this.difficulty == 1 ? .011 : .007);
+            let startSpeed = this.difficulty == 2 ? 23 : (this.difficulty == 1 ? 16 : 12);
+            let speedGain = this.difficulty == 2 ? 17 : (this.difficulty == 1 ? 12 : 9);
+            let acceleration = this.difficulty == 2 ? .023 : (this.difficulty == 1 ? .011 : .007);
             this.speed = startSpeed + Math.min(speedGain, this.distance * acceleration);
             let travel = dt * this.speed;
             this.distance += travel;
@@ -360,7 +360,7 @@ class RunGame
                             this.port.Save("wallet", this.wallet);
                             this.Cue("coin");
                         }
-                        if (it.kind == 8) { this.guard = 18; this.Notice("shield", 1.35); this.Cue("power"); }
+                        if (it.kind == 8) { this.guard = 6; this.Notice("shield", 1.35); this.Cue("power"); }
                     }
                 }
                 else if (dx < 1.54)
@@ -475,7 +475,9 @@ class RunGame
             let air = !depot && Math.abs(this.vertical) > .04;
             let turn = this.Mix(17 + Math.sin(this.timer * 1.51) * 5, 180, pan);
             let lean = depot ? 0 : Math.max(-1, Math.min(1, (this.target * 3.35 - this.runnerX) * .65));
-            let yaw = turn + 14 * lean;
+            const reveal = depot && this.mode===4 ? Math.max(0,1-(this.timer-this.poseAt)/.52) : 0;
+            let yaw = turn + 14 * lean + 360*reveal*reveal;
+            bob += .17*Math.sin(reveal*Math.PI);
             let hip = this.foot + .77 + bob;
             let cr = Math.cos(yaw * .01745329252);
             let sr = Math.sin(yaw * .01745329252);
@@ -503,6 +505,8 @@ class RunGame
             if (this.previewAvatar == 5) head = "orbit";
             this.port.Model(head, leanX + lean * .091, baseY + size * 1.067, rolling ? .403 : (depot ? 0 : .139),
                        depot ? 3 + Math.cos(this.timer * 2.41) * 3 : 1, yaw - (depot ? 13 : 0), Math.sin(this.timer * 2.3) * 3 + lean * 8, 1, size, 1);
+            if(this.previewAvatar)this.port.Model("gear"+this.previewAvatar, leanX + lean * .091, baseY + size * 1.067, rolling ? .403 : (depot ? 0 : .139),
+                       depot ? 3 + Math.cos(this.timer * 2.41) * 3 : 1, yaw - (depot ? 13 : 0), Math.sin(this.timer * 2.3) * 3 + lean * 8, 1, size, 1);
             if (this.previewAvatar == 0 || this.previewAvatar == 2) this.port.Model("tail" + suit, this.runnerX + .177 * sr, baseY + .03, .177 * cr, 9 * Math.cos(this.timer * 7), yaw + Math.sin(this.timer * 4.56) * 14, 11 * Math.sin(this.timer * 5), 1, size, 1);
             for (let s = -1; s <= 1; s += 2)
             {
@@ -516,9 +520,21 @@ class RunGame
                 this.port.Model("leg" + suit, lx, baseY, lz, swing, yaw, s * 4, 1, 1, 1);
                 this.port.Model("shoe" + suit, lx - sr * .326 * Math.sin(theta), baseY - .326 * Math.cos(theta),
                            lz - cr * .326 * Math.sin(theta), swing + bend, yaw - s * 9, 0, 1, 1, 1);
-                let arm = depot ? 11 + Math.sin(this.timer * 3) * s * 6 : -stride * s * 55 + 16;
+                let arm = depot ? 11 + Math.sin(this.timer * 3) * s * 6 + (s===1?65*Math.sin(Math.PI*reveal):0) : -stride * s * 55 + 16;
                 if (air) arm = -s * 95 + 24;
                 this.port.Model("arm" + suit, leanX + s * .337 * cr, baseY + .473 * size, -s * .337 * sr, rolling ? 60 : arm, yaw, s * (depot ? 19 : (air ? 32 : 12)), 1, 1, 1);
+            }
+            // Signature trails follow each runner, with a wider orbit in the showroom.
+            if (this.previewAvatar && (depot || this.quality>0)) {
+                const id=this.previewAvatar, n=depot?5+id:2+Math.floor(id/2);
+                for(let i=0;i<n;i++){
+                    const u=(i/n+this.timer*(depot?.36:1.8))%1;
+                    const angle=u*6.283+id, radius=.77+.13*Math.cos(3*angle);
+                    const px=depot?radius*Math.cos(angle):(i%2?1:-1)*(.25+.23*u);
+                    const py=depot?1.15+.95*Math.sin(angle+this.timer*.5):.12+u*(.18+id*.07);
+                    const pz=depot?.42*Math.sin(angle):-.24-1.1*u;
+                    this.Draw((id===5||id===2||i%3===0)?'goldParticle':'spark',this.runnerX+px,this.foot+py,pz,angle*90,depot?.085+.045*Math.cos(angle*2):.095*(1-u));
+                }
             }
             if (!depot && (this.guard > 0 || this.grace > 0))
             {
@@ -574,103 +590,113 @@ class RunGame
             for (let i = 0; i < digits.length; i++)
                 this.Picture("d" + digits[i], x + 16 * size + (i - (digits.length - 1) * .5) * advance, y, advance * 1.22, 36 * size);
         }
+        // Draw and hit-test in the same logical coordinates.
+        Station()
+        {
+            const w=this.width,h=this.height,cx=w/2,cy=h/2,wide=this.wide;
+            const result=this.mode===3, shop=this.mode===4;
+            const x=result?cx:wide?w*.266:cx, y=wide?cy:h-124;
+            const ink='#081830',mint='#62ffe1',gold='#ffda55',white='#f7fbff',dim='#aed0e9';
+            const draw=!this.tapping,t=this.timer;
+            if(draw)ctx.globalAlpha=1;
+            const fmt=n=>n.toLocaleString('en-US');
+            const box=(x,y,b,d,color,r=14)=>{
+                if(!draw)return;
+                ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x-b/2,y-d/2,b,d,r);ctx.fill();
+            };
+            const label=(str,x,y,size,color=white,bold=800,max=345)=>{
+                if(!draw)return;
+                ctx.font=bold+' '+size+'px system-ui,sans-serif';
+                ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=color;
+                ctx.fillText(str,x,y,max);
+            };
+            const btn=(str,x,y,b,d,color=ink,size=16)=>{
+                box(x,y,b,d,color);label(str,x,y,size,color===ink?white:ink,850,b-14);
+                return this.tapping&&Math.abs(this.clickX-x)<b/2&&Math.abs(this.clickY-y)<d/2;
+            };
+            if(result){
+                if(this.deadTime<.38){this.Picture('white',cx,cy,w,h,this.flash);return}
+                const k=Math.min(1,(this.deadTime-.38)*2.2),v=cy+34*(1-k)**3;
+                box(cx,cy,w,h,'#03112bb8',0);box(cx,v,368,438,ink,26);
+                box(cx,v-216,142,5,this.record?gold:mint);
+                label(this.record?'NEW RECORD':'RUN OVER',cx,v-173,21,this.record?gold:mint);
+                label('SCORE',cx,v-123,14,dim);
+                label(fmt(Math.round(this.score*(1-(1-k)**3))),cx,v-77,62);
+                label('BEST   '+fmt(this.best),cx,v-31,15,dim);
+                label('+'+fmt(this.coins)+' COINS',cx-83,v+14,17,gold,800,154);
+                label(fmt(Math.floor(this.distance))+' m',cx+83,v+14,17,white,800,154);
+                label(({leap:'Jump over the barrier',roll:'Slide under the sign',dodge:'Switch lanes before the train'})[this.reason],cx,v+59,16,dim);
+                if(btn('RUN AGAIN',cx,v+119,304,60,mint,22))this.Command('play');
+                else if(btn('MAIN MENU',cx,v+178,240,44))this.Home();
+                return;
+            }
+            if(draw){
+                const shade=wide?ctx.createLinearGradient(0,0,w*.57,0):ctx.createLinearGradient(0,0,0,h);
+                shade.addColorStop(0,'#03132af5');
+                if(!wide){shade.addColorStop(.36,'#03132a00');shade.addColorStop(.64,'#03132a00')}
+                shade.addColorStop(1,wide?'#03132a00':'#03132aff');
+                box(cx,cy,w,h,shade,0);
+            }
+            box(w-106,42,182,48,ink);
+            label(fmt(this.wallet)+' COINS',w-106,42,17,gold,800,166);
+            if(shop){
+                if(btn('‹  BACK',71,42,110,48)){this.Home();return}
+                const a=this.tab===0, i=a?this.previewAvatar:this.selection;
+                const price=a?((this.characters>>i)&1?0:[0,15000,45000,95000,200000,300000][i]):((this.unlocked>>i)&1?0:[0,100,220,400][i]);
+                const bar=wide?cy+12:h-133;
+                if(btn(a?'RUNNERS    /    Outfits':'Runners    /    OUTFITS',x,wide?bar-145:112,268,46,mint)){
+                    this.tab=1-this.tab;this.selection=this.outfit;this.previewAvatar=this.avatar;this.hint=0;return;
+                }
+                box(x,bar,372,218,ink,23);
+                label(a?['MANGO','NOVA','PIP','BOLT','NORI','ORBIT'][i]:'OUTFIT  0'+(i+1),x,bar-62,30);
+                for(const s of [-1,1])if(btn(s<0?'‹':'›',x+149*s,bar-61,52,57,ink,38)){
+                    if(a)this.previewAvatar=(i+s+6)%6;else this.selection=(i+s+4)%4;
+                    this.hint=0;this.poseAt=t;this.Cue('swipe');return;
+                }
+                label(this.hint>0?'Need '+fmt(price-this.wallet)+' more coins':price?fmt(Math.min(price,this.wallet))+' / '+fmt(price)+' coins':'UNLOCKED',x,bar-14,15,dim);
+                box(x,bar+8,308,5,'#304661');
+                const fill=308*(price?Math.min(1,this.wallet/price):1);
+                if(fill)box(x-154+fill/2,bar+8,fill,5,gold);
+                if(btn(price?'BUY   ·   '+fmt(price):'EQUIP',x,bar+55,310,60,price?gold:mint,21)){
+                    if(this.wallet<price){this.Notice('short',1.6);return}
+                    this.wallet-=price;
+                    if(a){this.avatar=i;this.characters|=1<<i}
+                    else{this.outfit=i;this.unlocked|=1<<i}
+                    for(const key of ['wallet','avatar','characters','outfit'])this.port.Save(key,this[key]);
+                    this.port.Save('skins',this.unlocked);this.Cue('power');this.Home();
+                }
+                return;
+            }
+            if(btn('BEST   '+fmt(this.best),105,42,180,48)){this.mode=8;this.port.Refresh();return}
+            const title=wide?cy-163:139;
+            if(draw){
+                ctx.save();ctx.translate(x,title);ctx.transform(1,0,-.14,1,0,0);
+                label('METRO',0,-23,wide?68:49,white,1000);
+                label('DASH',0,wide?45:27,wide?90:64,mint,1000);
+                ctx.restore();
+                for(let i=0;i<3;i++)box(x+(wide?145:111)+i*13,title+ (wide?44:26),6,14+6*Math.sin(t*5+i),gold,3);
+            }
+            const b=wide?cy+86:h-121;
+            if(btn('‹     '+['EASY','NORMAL','HARD'][this.difficulty]+'     ›',x,b-65,196,42)){
+                this.difficulty=(this.difficulty+(this.clickX<x?2:1))%3;
+                this.port.Save('challengeV2',this.difficulty);this.Cue('coin');return
+            }
+            if(btn('PLAY',x-65,b,216,66,mint,27)){this.StartRun();return}
+            if(btn('RUNNERS',x+113,b,120,66,gold,16)){this.mode=4;this.poseAt=t;return}
+            if(btn('Goals',x-133,b+67,80,44))this.mode=6;
+            else if(btn('Settings',x-39,b+67,98,44)){this.returnMode=0;this.mode=7}
+            else if(btn('Help',x+48,b+67,66,44))this.mode=5;
+            else if(btn(this.muted?'Muted':'Sound',x+130,b+67,86,44)){
+                this.muted=1-this.muted;this.port.Save('muted',this.muted);this.Cue('coin')
+            }
+            label('Developed by Arham',x,b+105,13,white,600);
+        }
         Hud()
         {
             let mid = this.width * .5;
             let cy = this.height * .5;
-            let menuX = this.wide ? this.width * .282 : mid;
-            let bankX = this.width - 92;
-            let rowY = 45;
-            if (this.mode == 0)
-            {
-                this.Counter("top", this.best, 91, rowY, .94);
-                if (this.tapping && this.clickX < 170 && this.clickY < 73) { this.mode = 8; this.port.Refresh(); return; }
-                this.Counter("bank", this.wallet, bankX, rowY, .94);
-                let buttonsY = this.width > 520 ? 45 : 109;
-                let right = this.width > 520 ? this.width - 212 : this.width - 44;
-                if (this.Button(this.muted == 0 ? "sound" : "quiet", right, buttonsY, 58, 58))
-                {
-                    this.muted = 1 - this.muted;
-                    this.port.Save("muted", this.muted);
-                    this.Cue("coin");
-                }
-                if (this.Button("help", this.width > 520 ? right - 72 : 44, buttonsY, 58, 58)) this.mode = 5;
-                let logo = this.wide ? Math.min(this.width * .5, 578) : Math.min(this.width * .85, this.height * .41);
-                this.Picture("logo", menuX, this.wide ? cy - 102 : this.height * .19, logo, logo * .582);
-                let by = this.wide ? cy + 172 : this.height - 123;
-                let bottom = this.wide ? cy + 252 : this.height - 56;
-                if (this.Button("goalsBtn", menuX - 84, bottom, 157, 56)) this.mode = 6;
-                if (this.Button("settingsBtn", menuX + 84, bottom, 157, 56)) { this.returnMode = 0; this.mode = 7; }
-                if (this.wide) this.Picture("credit", menuX, bottom + 57, 208, 37);
-                else this.Picture("credit", mid, this.height - 15, 153, 27);
-                if (this.Button("level" + this.difficulty, menuX, by - 77, 224, 47))
-                {
-                    this.difficulty = (this.difficulty + (this.clickX < menuX ? 2 : 1)) % 3;
-                    this.port.Save("challengeV2", this.difficulty);
-                    this.Cue("coin");
-                }
-                let pulse = 1 + .017 * Math.sin(this.timer * 4);
-                if (this.Button("play", menuX - 44, by, 261 * pulse, 85 * pulse)) this.StartRun();
-                if (this.Button("closet", menuX + 135, by, 77, 77)) { this.mode = 4; this.selection = this.outfit; }
-                return;
-            }
-            if (this.mode == 4)
-            {
-                this.Counter("bank", this.wallet, bankX, rowY);
-                if (this.Button("exit", 48, 48, 64, 64)) this.Home();
-                let bar = this.wide ? cy : this.height - 109;
-                if (this.Button("switch" + this.tab, menuX, this.wide ? cy - 119 : 123, 266, 50))
-                {
-                    this.tab = 1 - this.tab;
-                    this.selection = this.outfit;
-                    this.previewAvatar = this.avatar;
-                }
-                this.Picture(this.tab == 0 ? "hero" + this.previewAvatar : "skin" + this.selection, menuX, bar - 26, 255, 49);
-                if (this.Button("previous", menuX - 147, bar - 27, 62, 62))
-                {
-                    if (this.tab == 0) this.previewAvatar = (this.previewAvatar + 5) % 6;
-                    else this.selection = (this.selection + 3) % 4;
-                }
-                if (this.Button("next", menuX + 147, bar - 27, 62, 62))
-                {
-                    if (this.tab == 0) this.previewAvatar = (this.previewAvatar + 1) % 6;
-                    else this.selection = (this.selection + 1) % 4;
-                }
-                let mask = 1 << this.selection;
-                let face = 1 << this.previewAvatar;
-                let price = 0;
-                if ((this.unlocked & mask) == 0) price = this.selection == 1 ? 100 : (this.selection == 2 ? 220 : 400);
-                if ((this.characters & face) == 0)
-                {
-                    if (this.previewAvatar == 1) price = 1000;
-                    if (this.previewAvatar == 2) price = 3000;
-                    if (this.previewAvatar == 3) price = 6000;
-                    if (this.previewAvatar == 4) price = 12000;
-                    if (this.previewAvatar == 5) price = 30000;
-                }
-                let action = price == 0 ? "equip" : (this.tab == 0 ? "char" + this.previewAvatar : "buy" + this.selection);
-                if (this.Button(action, menuX, bar + 53, 226, 74))
-                {
-                    if (this.wallet >= price)
-                    {
-                        this.wallet -= price;
-                        this.unlocked |= mask;
-                        this.characters |= face;
-                        this.outfit = this.selection;
-                        this.avatar = this.previewAvatar;
-                        this.port.Save("avatar", this.avatar);
-                        this.port.Save("characters", this.characters);
-                        this.port.Save("wallet", this.wallet);
-                        this.port.Save("skins", this.unlocked);
-                        this.port.Save("outfit", this.outfit);
-                        this.Cue("power");
-                        this.Home();
-                    }
-                    else this.Notice("short", 1.4);
-                }
-                if (this.hint > 0) this.Picture(this.message, menuX, this.wide ? bar - 73 : 178, 254, 35);
-                return;
-            }
+            if(this.mode===0||this.mode===3||this.mode===4)return this.Station();
+            let rowY=45, bankX=this.width-92;
             if (this.mode == 1)
             {
                 if (this.Button("pause", 45, rowY, 60, 60)) this.Pause();
@@ -684,7 +710,7 @@ class RunGame
                     if (this.Button("down", this.width - 119, this.height - 53, 63, 63)) this.Command("down");
                     if (this.Button("up", this.width - 44, this.height - 53, 63, 63)) this.Command("up");
                 }
-                if (this.guard > 0) this.Picture("fill", 21 + this.guard * 6, 109, this.guard * 12, 8);
+                if (this.guard > 0) this.Picture("fill", 21 + this.guard * 18, 109, this.guard * 36, 8);
                 if (this.hint > 0) this.Picture(this.message, mid, this.height - (this.buttons == 0 ? 79 : 119), 247, 36);
                 else if (this.distance < 169)
                 {
@@ -705,7 +731,7 @@ class RunGame
                 return;
             }
             this.Picture("wash", mid, cy, this.width, this.height, .55);
-            if (this.mode == 3 && this.deadTime < .38) { this.Picture("white", mid, cy, this.width, this.height, this.flash); return; }
+            
             this.Picture("panel", mid, cy, 384, 456);
             if (this.mode == 8)
             {
@@ -1035,6 +1061,41 @@ for(let i=0;i<count;i++){
    models[name]={v,e,rgb,radius}
  }
 }
+// Build low-poly headset, antenna and crown meshes once for both renderers.
+function runnerGear(id,accent){
+ const vertices=[],indices=[];
+ function gem(x,y,z,a,b,c,color){
+  const points=[[a,0,0],[0,0,b],[-a,0,0],[0,0,-b],[0,c,0],[0,-c,0]];
+  for(let k=0;k<8;k++){
+   const light=[.94,.8,.89,1,.67,.52,.59,.73][k];
+   for(const j of [k%4,(k+1)%4,k<4?4:5]){
+    const [u,v,w]=points[j];
+    indices.push(vertices.length);
+    vertices.push([x+u,y+v,z+w,...color.map(n=>Math.floor(n*light))]);
+   }
+  }
+ }
+ for(const s of [-1,1]){
+  const x=[0,.54,.51,.64,.51,.61][id]*s;
+  gem(x,0,0,.147,.262,.225,[40,53,91]);
+  gem(x+s*.067,.02,0,.136,.202,.18,accent);
+  gem(x+s*.135,.04,0,.08,.106,.098,[239,250,255]);
+  if(id===3||id===4)gem(x,.19,.04,.085,.29,.105,accent);
+ }
+ if(id===5||id===2){
+  for(let j=0;j<16;j++){
+   const a=j*Math.PI/8;
+   gem(.33*Math.cos(a),id===5?.75:.46,.33*Math.sin(a),.106,id===5&&j%2===0?.153:.067,.106,accent);
+  }
+ }
+ const rgb=new Uint8Array(vertices.length*16),v=new Float32Array(rgb.buffer),e=new Uint16Array(indices);
+ vertices.forEach(([x,y,z,r,g,b],i)=>{v.set([x,y,z],i*4);rgb.set([r,g,b,255],i*16+12)});
+ function gpu(target,data){
+  const handle=gl.createBuffer();gl.bindBuffer(target,handle);gl.bufferData(target,data,gl.STATIC_DRAW);return handle;
+ }
+ models['gear'+id]=gl?{v:gpu(gl.ARRAY_BUFFER,rgb),e:gpu(gl.ELEMENT_ARRAY_BUFFER,e),ni:e.length,radius:1.2}:{v,e,rgb,radius:1.2};
+}
+;[[255,104,64],[61,255,196],[50,205,255],[255,88,177],[255,201,48]].forEach((color,i)=>runnerGear(i+1,color))
 for(let line of assets.sprites.split('\n')){let [name,...rect]=line.split(' ');sprites[name]=rect.map(Number)}
 const atlas=new Image(),game=new RunGame(),deg=Math.PI/180
 const track=new Audio('data:audio/ogg;base64,'+assets.song)
@@ -1158,7 +1219,7 @@ function render(now){
  const dt=last?(now-last)*.001:0;last=now
  adapt(now,dt*1000)
  game.Tick(dt);if(gl)gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);game.Scene(aspect);renderer.finish()
- ctx.clearRect(0,0,game.width,game.height);game.Hud();requestAnimationFrame(render)
+ ctx.globalAlpha=1;ctx.clearRect(0,0,game.width,game.height);game.Hud();requestAnimationFrame(render)
 }
 atlas.onload=()=>{byId('status').remove();requestAnimationFrame(render)}
 atlas.src='data:image/png;base64,'+assets.atlas
